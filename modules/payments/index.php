@@ -1,117 +1,70 @@
 <?php
 require_once __DIR__ . '/../../includes/functions.php';
+require_tenant_user();
 
 $pageTitle = 'Payments';
 $moduleKey = 'payments';
 $modulePermission = 'payments.view';
-$moduleDescription = 'Capture payment entries, references, methods, and timelines against invoices.';
+$moduleDescription = 'Money received from customers. Each payment lowers the invoice balance and makes its own receipt.';
 
 $contentRenderer = function (): void {
     $tenantId = (int) current_tenant_id();
-    $invoices = [];
-    $rows = [];
-
-    if ($tenantId > 0 && ($mysqli = db_try())) {
-        $i = $mysqli->prepare('SELECT id, invoice_no, balance_amount FROM invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 200');
-        $i->bind_param('i', $tenantId);
-        $i->execute();
-        $invoices = $i->get_result()->fetch_all(MYSQLI_ASSOC);
-        $i->close();
-
-        $p = $mysqli->prepare('SELECT p.payment_date, i.invoice_no, p.amount, p.payment_method, p.payment_reference FROM payments p INNER JOIN invoices i ON i.id = p.invoice_id AND i.tenant_id = p.tenant_id WHERE p.tenant_id = ? ORDER BY p.id DESC LIMIT 30');
-        $p->bind_param('i', $tenantId);
-        $p->execute();
-        $rows = $p->get_result()->fetch_all(MYSQLI_ASSOC);
-        $p->close();
-    }
+    $q = get_str('q');
+    $like = '%' . $q . '%';
+    $rows = db_rows(
+        'SELECT p.*, i.invoice_no, c.full_name, r.receipt_no
+         FROM payments p
+         INNER JOIN invoices i ON i.id = p.invoice_id AND i.tenant_id = p.tenant_id
+         INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id
+         LEFT JOIN receipts r ON r.id = p.receipt_id AND r.tenant_id = p.tenant_id
+         WHERE p.tenant_id = ? AND (i.invoice_no LIKE ? OR c.full_name LIKE ? OR r.receipt_no LIKE ? OR p.payment_reference LIKE ? OR ? = "")
+         ORDER BY p.payment_date DESC, p.id DESC LIMIT 100',
+        [$tenantId, $like, $like, $like, $like, $q]
+    );
     ?>
-    <style>
-        .toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-        .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px; }
-        .modal-backdrop.open { display:flex; }
-        .modal-card { width:100%; max-width:620px; max-height:90vh; overflow:auto; }
-        .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-    </style>
-
     <section class="card">
-        <div class="toolbar">
-            <h2 style="margin:0;">Recent Payments</h2>
-            <button class="btn btn-primary" type="button" data-modal-open="record-payment-modal">+ Record Payment</button>
+        <div class="page-actions">
+            <form method="get" class="filters">
+                <div class="field"><label>Find a payment</label><input name="q" value="<?php echo e($q); ?>" placeholder="Customer, invoice or receipt"></div>
+                <button class="btn btn-ghost" type="submit">Search</button>
+            </form>
+            <?php if (can('payments.create')): ?><button class="btn btn-primary" type="button" data-modal-open="payment-dialog">Record payment</button><?php endif; ?>
         </div>
 
-        <table class="table">
-            <thead><tr><th>Date</th><th>Invoice</th><th>Amount</th><th>Method</th></tr></thead>
+        <table class="table table-cards">
+            <thead><tr><th>Date</th><th>Customer</th><th>Invoice</th><th class="num">Amount</th><th>Paid by</th><th>Receipt</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
-            <?php foreach ($rows as $row): ?>
-                <tr>
-                    <td><?php echo e($row['payment_date']); ?></td>
-                    <td><?php echo e($row['invoice_no']); ?></td>
-                    <td><?php echo number_format((float) $row['amount'], 2); ?></td>
-                    <td><?php echo e($row['payment_method']); ?></td>
+            <?php foreach ($rows as $row): $isVoid = $row['payment_status'] === 'void'; ?>
+                <tr<?php echo $isVoid ? ' class="is-void"' : ''; ?>>
+                    <td data-label="Date"><?php echo e($row['payment_date']); ?></td>
+                    <td data-label="Customer"><?php echo e($row['full_name']); ?></td>
+                    <td data-label="Invoice"><?php echo e($row['invoice_no']); ?></td>
+                    <td data-label="Amount" class="num"><?php echo money($row['amount']); ?></td>
+                    <td data-label="Paid by"><span><?php echo e(payment_method_label($row['payment_method'])); ?><?php if ((string) $row['payment_reference'] !== ''): ?><br><span class="muted"><?php echo e($row['payment_reference']); ?></span><?php endif; ?></span></td>
+                    <td data-label="Receipt">
+                        <?php if ($row['receipt_id']): ?>
+                            <a href="<?php echo e(app_url('modules/receipts/print.php?id=' . (int) $row['receipt_id'])); ?>" target="_blank" rel="noopener" style="color:inherit"><?php echo e($row['receipt_no']); ?></a>
+                        <?php elseif (!$isVoid && can('receipts.create')): ?>
+                            <form method="post" action="<?php echo e(app_url('actions/generate_receipt.php')); ?>"><?php echo csrf_input(); ?><input type="hidden" name="payment_id" value="<?php echo (int) $row['id']; ?>"><button class="btn btn-ghost btn-small" type="submit">Make receipt</button></form>
+                        <?php endif; ?>
+                    </td>
+                    <td data-label="">
+                        <?php if ($isVoid): ?>Cancelled: <?php echo e($row['void_reason']); ?>
+                        <?php elseif (can('payments.edit')): ?><button class="btn btn-ghost btn-small" type="button" data-modal-open="void-dialog" data-void-id="<?php echo (int) $row['id']; ?>" data-void-name="<?php echo e(money($row['amount']) . ' from ' . $row['full_name'] . ' on ' . $row['payment_date']); ?>">Cancel</button><?php endif; ?>
+                    </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$rows): ?><tr><td colspan="4" class="muted">No payments posted.</td></tr><?php endif; ?>
+            <?php if (!$rows): ?><tr><td colspan="7" class="muted empty"><?php echo $q !== '' ? 'No payment matches that search.' : 'No payments yet. Record one when a customer pays an invoice.'; ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </section>
-
-    <div class="modal-backdrop" id="record-payment-modal">
-        <div class="card modal-card">
-            <div class="modal-header"><h2 style="margin:0;">Record Payment</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
-            <form method="post" action="<?php echo e(app_url('actions/save_payment.php')); ?>">
-                <?php echo csrf_input(); ?>
-                <div class="field"><label>Invoice</label><select name="invoice_id"><?php foreach ($invoices as $invoice): ?><option value="<?php echo (int) $invoice['id']; ?>"><?php echo e($invoice['invoice_no']); ?> (Bal: <?php echo number_format((float) $invoice['balance_amount'], 2); ?>)</option><?php endforeach; ?></select></div>
-                <div class="field"><label>Amount</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
-                <div class="field"><label>Date</label><input name="payment_date" type="date" value="<?php echo e(date('Y-m-d')); ?>"></div>
-                <div class="field"><label>Method</label><input name="payment_method" placeholder="Cash, Mobile Money, Bank"></div>
-                <div class="field"><label>Reference</label><input name="payment_reference"></div>
-                <button class="btn btn-primary" type="submit">Save Payment</button>
-            </form>
-        </div>
-    </div>
-
-    <script>
-        (function () {
-            var openButtons = document.querySelectorAll('[data-modal-open]');
-            var closeButtons = document.querySelectorAll('[data-modal-close]');
-
-            function openModal(id) {
-                var modal = document.getElementById(id);
-                if (modal) {
-                    modal.classList.add('open');
-                }
-            }
-
-            function closeModal(el) {
-                var modal = el.closest('.modal-backdrop');
-                if (modal) {
-                    modal.classList.remove('open');
-                }
-            }
-
-            for (var i = 0; i < openButtons.length; i++) {
-                openButtons[i].addEventListener('click', function () {
-                    openModal(this.getAttribute('data-modal-open'));
-                });
-            }
-
-            for (var j = 0; j < closeButtons.length; j++) {
-                closeButtons[j].addEventListener('click', function () {
-                    closeModal(this);
-                });
-            }
-
-            var backdrops = document.querySelectorAll('.modal-backdrop');
-            for (var k = 0; k < backdrops.length; k++) {
-                backdrops[k].addEventListener('click', function (event) {
-                    if (event.target === this) {
-                        this.classList.remove('open');
-                    }
-                });
-            }
-        })();
-    </script>
     <?php
+    include __DIR__ . '/../../templates/payment_dialog.php';
+    $voidAction = 'actions/void_payment.php';
+    $voidField = 'payment_id';
+    $voidTitle = 'Cancel payment';
+    $voidText = 'The amount goes back onto the invoice balance. The payment stays in this list, marked as cancelled.';
+    include __DIR__ . '/../../templates/void_dialog.php';
 };
 
 include __DIR__ . '/../../templates/module_page.php';

@@ -17,7 +17,7 @@ $contentRenderer = function (): void {
     $providerQ = get_str('provider_q');
 
     if ($tenantId > 0 && ($mysqli = db_try())) {
-        $itemSql = 'SELECT id, item_name, sku, unit_type, quantity_total, quantity_in_store, quantity_hired_out, owner_type, status FROM items WHERE tenant_id = ?';
+        $itemSql = 'SELECT id, item_name, sku, unit_type, quantity_total, quantity_in_store, quantity_hired_out, quantity_damaged, quantity_lost, owner_type, status FROM items WHERE tenant_id = ?';
         $itemTypes = 'i';
         $itemParams = [$tenantId];
 
@@ -177,7 +177,7 @@ $contentRenderer = function (): void {
         </div>
         <div class="items-table-wrap">
             <table class="table items-table">
-                <thead><tr><th>Item</th><th>SKU</th><th>Unit</th><th>Total</th><th>In Store</th><th>Hired</th><th>Owner</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Item</th><th>SKU</th><th>Unit</th><th>Total</th><th>In Store</th><th>Hired</th><th>Damaged</th><th>Lost</th><th>Owner</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
@@ -187,12 +187,14 @@ $contentRenderer = function (): void {
                         <td data-label="Total"><?php echo (int) $row['quantity_total']; ?></td>
                         <td data-label="In Store"><?php echo (int) $row['quantity_in_store']; ?></td>
                         <td data-label="Hired"><?php echo (int) $row['quantity_hired_out']; ?></td>
+                        <td data-label="Damaged"><?php echo (int) $row['quantity_damaged']; ?></td>
+                        <td data-label="Lost"><?php echo (int) $row['quantity_lost']; ?></td>
                         <td data-label="Owner"><?php echo e($row['owner_type']); ?></td>
                         <td data-label="Status"><?php echo e($row['status']); ?></td>
                         <td data-label="Action"><button class="btn btn-ghost" type="button" data-modal-open="edit-item-<?php echo (int) $row['id']; ?>">Edit</button></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr class="no-items-row"><td colspan="9" class="muted">No items found for the selected filter.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr class="no-items-row"><td colspan="11" class="muted">No items found for the selected filter.</td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>

@@ -1,169 +1,68 @@
 <?php
 require_once __DIR__ . '/../../includes/functions.php';
+require_tenant_user();
 
 $pageTitle = 'Receipts';
 $moduleKey = 'receipts';
 $modulePermission = 'receipts.view';
-$moduleDescription = 'Generate receipts for full or partial payments and maintain running balance visibility.';
+$moduleDescription = 'Every receipt you have given. New ones are made when you record a payment.';
 
 $contentRenderer = function (): void {
     $tenantId = (int) current_tenant_id();
-    $invoices = [];
-    $rows = [];
-
-    if ($tenantId > 0 && ($mysqli = db_try())) {
-        $i = $mysqli->prepare('SELECT id, invoice_no, balance_amount FROM invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 200');
-        $i->bind_param('i', $tenantId);
-        $i->execute();
-        $invoices = $i->get_result()->fetch_all(MYSQLI_ASSOC);
-        $i->close();
-
-        $r = $mysqli->prepare('SELECT id, receipt_no, receipt_date, amount_paid, payment_method, balance_after FROM receipts WHERE tenant_id = ? ORDER BY id DESC LIMIT 30');
-        $r->bind_param('i', $tenantId);
-        $r->execute();
-        $rows = $r->get_result()->fetch_all(MYSQLI_ASSOC);
-        $r->close();
-    }
+    $q = get_str('q');
+    $like = '%' . $q . '%';
+    $rows = db_rows(
+        'SELECT r.id, r.receipt_no, r.receipt_date, r.amount_paid, r.payment_method, r.balance_after, i.invoice_no, i.balance_amount, i.invoice_status, c.full_name, p.id AS payment_id, p.payment_status
+         FROM receipts r
+         INNER JOIN invoices i ON i.id = r.invoice_id AND i.tenant_id = r.tenant_id
+         INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id
+         LEFT JOIN payments p ON p.receipt_id = r.id AND p.tenant_id = r.tenant_id
+         WHERE r.tenant_id = ? AND (r.receipt_no LIKE ? OR i.invoice_no LIKE ? OR c.full_name LIKE ? OR ? = "")
+         ORDER BY p.id IS NOT NULL, r.receipt_date DESC, r.id DESC LIMIT 100',
+        [$tenantId, $like, $like, $like, $q]
+    );
+    $uncounted = (int) db_value('SELECT COUNT(*) FROM receipts r WHERE r.tenant_id = ? AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.receipt_id = r.id AND p.tenant_id = r.tenant_id)', [$tenantId]);
     ?>
-    <style>
-        .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; justify-content:space-between; align-items:center; }
-        .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px; }
-        .modal-backdrop.open { display:flex; }
-        .modal-card { width:100%; max-width:680px; max-height:90vh; overflow:auto; }
-        .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-        .receipts-table-wrap { width:100%; overflow-x:auto; }
-
-        @media (max-width: 760px) {
-            .receipts-table thead { display:none; }
-            .receipts-table,
-            .receipts-table tbody,
-            .receipts-table tr,
-            .receipts-table td { display:block; width:100%; }
-
-            .receipts-table tr {
-                border:1px solid var(--outline);
-                border-radius:12px;
-                padding:10px;
-                margin-bottom:10px;
-                background:var(--surface-soft);
-            }
-
-            .receipts-table tr.no-receipts-row {
-                border:none;
-                padding:0;
-                margin:0;
-                background:transparent;
-            }
-
-            .receipts-table td {
-                display:flex;
-                align-items:center;
-                justify-content:space-between;
-                gap:10px;
-                border:none;
-                padding:8px 0;
-                text-align:right;
-            }
-
-            .receipts-table td::before {
-                content: attr(data-label);
-                font-size:12px;
-                color:var(--muted);
-                text-transform:uppercase;
-                letter-spacing:0.4px;
-                text-align:left;
-            }
-
-            .receipts-table tr.no-receipts-row td {
-                display:block;
-                text-align:left;
-            }
-
-            .receipts-table tr.no-receipts-row td::before {
-                content:'';
-            }
-        }
-    </style>
-
+    <?php if ($uncounted > 0): ?>
+        <section class="card notice" style="margin-bottom:14px;">
+            <h2 style="margin-top:0;"><?php echo $uncounted === 1 ? '1 receipt has' : $uncounted . ' receipts have'; ?> no matching payment</h2>
+            <p style="margin-bottom:0;">Receipts and payments used to be entered separately, so this money is missing from your totals. Choose "Count as payment" if the money was received and never entered under Payments. If it was entered there with a different amount or date, leave the receipt as it is.</p>
+        </section>
+    <?php endif; ?>
     <section class="card">
-        <div class="toolbar">
-            <h2 style="margin:0;">Recent Receipts</h2>
-            <button class="btn btn-primary" type="button" data-modal-open="add-receipt-modal">+ Receipt</button>
-        </div>
-        <div class="receipts-table-wrap">
-            <table class="table receipts-table">
-                <thead><tr><th>No</th><th>Date</th><th>Amount</th><th>Method</th><th>Balance After</th><th>Print</th></tr></thead>
-                <tbody>
-                <?php foreach ($rows as $row): ?>
-                    <tr>
-                        <td data-label="No"><?php echo e($row['receipt_no']); ?></td>
-                        <td data-label="Date"><?php echo e($row['receipt_date']); ?></td>
-                        <td data-label="Amount"><?php echo number_format((float) $row['amount_paid'], 2); ?></td>
-                        <td data-label="Method"><?php echo e($row['payment_method']); ?></td>
-                        <td data-label="Balance After"><?php echo number_format((float) $row['balance_after'], 2); ?></td>
-                        <td data-label="Print"><a class="btn btn-ghost" href="<?php echo e(app_url('modules/receipts/print.php?id=' . (int) $row['id'])); ?>" target="_blank">Print</a></td>
-                    </tr>
-                <?php endforeach; ?>
-                <?php if (!$rows): ?><tr class="no-receipts-row"><td colspan="6" class="muted">No receipts available.</td></tr><?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <div class="modal-backdrop" id="add-receipt-modal">
-        <div class="card modal-card">
-            <div class="modal-header"><h2 style="margin:0;">Generate Receipt</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
-            <form method="post" action="<?php echo e(app_url('actions/generate_receipt.php')); ?>">
-                <?php echo csrf_input(); ?>
-                <div class="field"><label>Invoice</label><select name="invoice_id"><?php foreach ($invoices as $invoice): ?><option value="<?php echo (int) $invoice['id']; ?>"><?php echo e($invoice['invoice_no']); ?> (Bal: <?php echo number_format((float) $invoice['balance_amount'], 2); ?>)</option><?php endforeach; ?></select></div>
-                <div class="field"><label>Amount Paid</label><input type="number" step="0.01" min="0.01" name="amount_paid" required></div>
-                <div class="field"><label>Payment Method</label>
-                    <select name="payment_method" required>
-                        <option value="cash">Cash</option>
-                        <option value="mobile_money">Mobile Money</option>
-                        <option value="bank_transfer">Bank Transfer</option>
-                        <option value="card">Card</option>
-                        <option value="cheque">Cheque</option>
-                        <option value="other">Other</option>
-                    </select>
-                </div>
-                <div class="field"><label>Reference</label><input name="payment_reference"></div>
-                <button class="btn btn-primary" type="submit">Generate</button>
+        <div class="page-actions">
+            <form method="get" class="filters">
+                <div class="field"><label>Find a receipt</label><input name="q" value="<?php echo e($q); ?>" placeholder="Receipt, customer or invoice"></div>
+                <button class="btn btn-ghost" type="submit">Search</button>
             </form>
+            <?php if (can('payments.create')): ?><button class="btn btn-primary" type="button" data-modal-open="payment-dialog">Record payment</button><?php endif; ?>
         </div>
-    </div>
-
-    <script>
-        (function () {
-            var openButtons = document.querySelectorAll('[data-modal-open]');
-            var closeButtons = document.querySelectorAll('[data-modal-close]');
-
-            function openModal(id) {
-                var modal = document.getElementById(id);
-                if (modal) { modal.classList.add('open'); }
-            }
-
-            function closeModal(el) {
-                var modal = el.closest('.modal-backdrop');
-                if (modal) { modal.classList.remove('open'); }
-            }
-
-            for (var i = 0; i < openButtons.length; i++) {
-                openButtons[i].addEventListener('click', function () { openModal(this.getAttribute('data-modal-open')); });
-            }
-            for (var j = 0; j < closeButtons.length; j++) {
-                closeButtons[j].addEventListener('click', function () { closeModal(this); });
-            }
-
-            var backdrops = document.querySelectorAll('.modal-backdrop');
-            for (var k = 0; k < backdrops.length; k++) {
-                backdrops[k].addEventListener('click', function (event) {
-                    if (event.target === this) { this.classList.remove('open'); }
-                });
-            }
-        })();
-    </script>
+        <table class="table table-cards">
+            <thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Invoice</th><th class="num">Amount</th><th class="num">Left after</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            <?php foreach ($rows as $row): ?>
+                <tr<?php echo $row['payment_status'] === 'void' ? ' class="is-void"' : ''; ?>>
+                    <td data-label="Receipt"><?php echo e($row['receipt_no']); ?></td>
+                    <td data-label="Date"><?php echo e($row['receipt_date']); ?></td>
+                    <td data-label="Customer"><?php echo e($row['full_name']); ?></td>
+                    <td data-label="Invoice"><?php echo e($row['invoice_no']); ?></td>
+                    <td data-label="Amount" class="num"><?php echo money($row['amount_paid']); ?></td>
+                    <td data-label="Left after" class="num"><?php echo money($row['balance_after']); ?></td>
+                    <td data-label=""><div class="actions-cell">
+                        <?php if ($row['payment_status'] === 'void'): ?><span class="status">Cancelled</span><?php endif; ?>
+                        <?php if (can('receipts.print')): ?><a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/receipts/print.php?id=' . (int) $row['id'])); ?>" target="_blank" rel="noopener">Print</a><?php endif; ?>
+                        <?php if (!$row['payment_id'] && can('payments.create')): ?>
+                            <form method="post" action="<?php echo e(app_url('actions/count_receipt.php')); ?>"><?php echo csrf_input(); ?><input type="hidden" name="receipt_id" value="<?php echo (int) $row['id']; ?>"><button class="btn btn-ghost btn-small" type="submit">Count as payment</button></form>
+                        <?php endif; ?>
+                    </div></td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if (!$rows): ?><tr><td colspan="7" class="muted empty"><?php echo $q !== '' ? 'No receipt matches that search.' : 'No receipts yet. They appear here when you record a payment.'; ?></td></tr><?php endif; ?>
+            </tbody>
+        </table>
+    </section>
     <?php
+    include __DIR__ . '/../../templates/payment_dialog.php';
 };
 
 include __DIR__ . '/../../templates/module_page.php';

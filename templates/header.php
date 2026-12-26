@@ -17,6 +17,7 @@ $themeTokens = current_theme_tokens();
     <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/app.css')); ?>">
     <style>
         :root {
+            color-scheme: <?php echo $themeTokens['surface'] === '#ffffff' ? 'light' : 'dark'; ?>;
             --bg: <?php echo e($themeTokens['bg']); ?>;
             --surface: <?php echo e($themeTokens['surface']); ?>;
             --surface-soft: <?php echo e($themeTokens['surface_soft']); ?>;

@@ -1,5 +1,7 @@
 # EventSaaS Master To-Do Checklist
 
+> Replaced by [PROGRESS.md](PROGRESS.md). This is the original build list, kept for history. Some ticked lines were later found to be missing.
+
 Legend: `[ ]` pending, `[x]` complete
 
 ## 0. Foundation

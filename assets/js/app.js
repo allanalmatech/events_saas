@@ -63,6 +63,18 @@
             }
         }
 
+        var modalOpener = event.target.closest('[data-modal-open]');
+        if (modalOpener) {
+            var dialog = document.getElementById(modalOpener.getAttribute('data-modal-open'));
+            if (dialog) {
+                dialog.classList.add('open');
+            }
+        }
+        var modalCloser = event.target.closest('[data-modal-close]') || (event.target.matches('.modal-backdrop') ? event.target : null);
+        if (modalCloser) {
+            modalCloser.closest('.modal-backdrop').classList.remove('open');
+        }
+
         var closeTarget = event.target.closest('[data-sidebar-close]');
         if (closeTarget) {
             setMobileMenu(false);
@@ -83,6 +95,30 @@
                 }
             }
         }
+    });
+
+    /* One press, one record: the button stays off until the next page arrives. */
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented || form.method !== 'post') {
+            return;
+        }
+        if (form.dataset.sending) {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.sending = '1';
+        form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+            button.setAttribute('aria-disabled', 'true');
+        });
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-sending]').forEach(function (form) {
+            delete form.dataset.sending;
+            form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+                button.removeAttribute('aria-disabled');
+            });
+        });
     });
 
     window.addEventListener('resize', function () {

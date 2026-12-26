@@ -39,7 +39,10 @@ $retStmt->execute();
 $retCount = (int) (($retStmt->get_result()->fetch_assoc()['c']) ?? 0);
 $retStmt->close();
 
-if ($invCount > 0 || $retCount > 0) {
+$expenseCount = (int) db_value('SELECT COUNT(*) FROM expenses WHERE tenant_id = ? AND booking_id = ?', [$tenantId, $bookingId]);
+$itemsAway = booking_items_away($tenantId, $bookingId);
+
+if ($invCount > 0 || $retCount > 0 || $expenseCount > 0 || $itemsAway > 0) {
     flash('error', 'Booking cannot be deleted because it is already involved in transactions.');
     action_redirect_back('modules/bookings/index.php');
 }

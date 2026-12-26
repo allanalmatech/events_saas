@@ -76,4 +76,8 @@ Run `DB_USER=... DB_PASS=... php tests/tenant_isolation.php` after changing an a
 3. Set the `EVENTSAAS_CRON_TOKEN` environment variable. The scheduled subscription endpoints refuse to run without it.
 4. Password reset emails use PHP `mail()`. Without working email, run `php tools/create_reset_link.php <email>` on the server.
 
+## Running in Docker
+
+`docker compose up -d --build` starts the app and its own MariaDB. Put `APP_URL`, `DB_PASS`, `EVENTSAAS_CRON_TOKEN` and optionally `APP_PORT` in `.env`, which is never committed. The app listens on 127.0.0.1 only, so a reverse proxy with HTTPS goes in front. Database updates run at each start. Create the first Director with `docker compose exec app php tools/create_director.php <email> "<name>"`. Uploads and the database live in the `storage` and `database` volumes: back up both.
+
 Photos on the landing and sign-in pages are from Pexels (free licence): 9703892, 29655731, 30562607.

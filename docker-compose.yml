@@ -1,0 +1,43 @@
+# Copy the variables below into .env next to this file. Never commit .env.
+name: eventsaas
+
+services:
+  app:
+    build: .
+    image: eventsaas-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_URL: ${APP_URL:?}
+      DB_HOST: db
+      DB_NAME: eventsaas
+      DB_USER: eventsaas
+      DB_PASS: ${DB_PASS:?}
+      EVENTSAAS_CRON_TOKEN: ${EVENTSAAS_CRON_TOKEN:?}
+    volumes:
+      - storage:/var/www/html/storage
+    # Only this machine can reach the port: put a reverse proxy with HTTPS in front
+    ports:
+      - "127.0.0.1:${APP_PORT:-8090}:80"
+
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: eventsaas
+      MARIADB_USER: eventsaas
+      MARIADB_PASSWORD: ${DB_PASS:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  storage:
+  database:

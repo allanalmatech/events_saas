@@ -19,7 +19,7 @@ $contentRenderer = function (): void {
     ?>
     <section class="grid cols-2">
         <article class="card">
-            <h3 style="margin-top:0;">Create Role</h3>
+            <h2 style="margin-top:0;">Create Role</h2>
             <form method="post" action="<?php echo e(app_url('actions/save_role.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Role Name</label><input name="role_name" required></div>
@@ -28,7 +28,7 @@ $contentRenderer = function (): void {
             </form>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">Role List</h3>
+            <h2 style="margin-top:0;">Role List</h2>
             <table class="table">
                 <thead><tr><th>Role</th><th>Description</th><th>Status</th></tr></thead>
                 <tbody>

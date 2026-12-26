@@ -127,9 +127,7 @@ try {
         $stmt->execute();
         $stmt->close();
 
-        $_SESSION['auth_user']['name'] = $fullName;
-        $_SESSION['auth_user']['email'] = $email;
-        $_SESSION['auth_user']['profile_image_path'] = $profileImagePath;
+        auth_start_session('director', $userId);
 
         audit_log('profile', 'update', 'director_users', $userId, null, ['full_name' => $fullName, 'email' => $email]);
         flash('success', 'Profile updated.');
@@ -164,9 +162,7 @@ try {
     $stmt->execute();
     $stmt->close();
 
-    $_SESSION['auth_user']['name'] = $fullName;
-    $_SESSION['auth_user']['email'] = $email;
-    $_SESSION['auth_user']['profile_image_path'] = $profileImagePath;
+    auth_start_session('tenant_user', $userId);
 
     audit_log('profile', 'update', 'tenant_users', $userId, null, ['full_name' => $fullName, 'email' => $email]);
     flash('success', 'Profile updated.');

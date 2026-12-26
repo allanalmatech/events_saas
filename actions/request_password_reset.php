@@ -3,46 +3,35 @@ require_once __DIR__ . '/_bootstrap.php';
 
 action_require_post();
 
-$roleType = post_str('role_type', 'tenant_user');
 $email = post_str('email');
 
-if ($email === '') {
-    flash('error', 'Email is required.');
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    flash('error', 'Enter the email address you sign in with.');
     redirect('forgot_password.php');
 }
 
-$mysqli = db();
-$user = null;
-$userId = 0;
-
-if ($roleType === 'director') {
-    $stmt = $mysqli->prepare('SELECT id, email FROM director_users WHERE email = ? LIMIT 1');
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-} else {
-    $stmt = $mysqli->prepare('SELECT id, email FROM tenant_users WHERE email = ? LIMIT 1');
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-}
-
-if (!$user) {
-    flash('error', 'Account not found for this email.');
+if (auth_too_many_attempts('reset', $email)) {
+    flash('error', 'Too many reset requests. Wait 15 minutes and try again.');
     redirect('forgot_password.php');
 }
+auth_record_attempt('reset', $email);
 
-$userId = (int) $user['id'];
-$token = bin2hex(random_bytes(24));
-$expiresAt = date('Y-m-d H:i:s', strtotime('+30 minutes'));
+$links = [];
+foreach (auth_accounts_by_email($email) as $account) {
+    $links[] = $account['workspace'] . PHP_EOL . auth_create_reset_link($account);
+    audit_log('auth', 'password_reset_request', 'password_resets', $account['id'], null, ['user_type' => $account['type']]);
+}
 
-$stmt = $mysqli->prepare('INSERT INTO password_resets (user_type, user_id, email, reset_token, expires_at, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-$stmt->bind_param('sisss', $roleType, $userId, $email, $token, $expiresAt);
-$stmt->execute();
-$stmt->close();
+if ($links) {
+    send_platform_mail(
+        $email,
+        'Reset your ' . platform_saas_name() . ' password',
+        'Open this link within 30 minutes to choose a new password:' . PHP_EOL . PHP_EOL
+            . implode(PHP_EOL . PHP_EOL, $links) . PHP_EOL . PHP_EOL
+            . 'If you did not ask for this, ignore this email. Your password has not changed.' . PHP_EOL
+    );
+}
 
-audit_log('auth', 'password_reset_request', 'password_resets', $userId, null, ['user_type' => $roleType]);
-flash('success', 'Reset token generated. Token: ' . $token . ' (valid 30 minutes).');
-redirect('reset_password.php');
+// The answer is the same whether or not the account exists.
+flash('success', 'If that email has an account, a reset link is on its way. It works for 30 minutes.');
+redirect('forgot_password.php');

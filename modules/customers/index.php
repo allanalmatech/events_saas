@@ -83,7 +83,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-customer-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Customer</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Customer</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_customer.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Full Name</label><input name="full_name" required></div>

@@ -19,13 +19,13 @@ $contentRenderer = function (): void {
         $bookings = $b->get_result()->fetch_all(MYSQLI_ASSOC);
         $b->close();
 
-        $r = $mysqli->prepare('SELECT r.id, b.booking_ref, r.return_status, r.processed_at FROM returns r INNER JOIN bookings b ON b.id = r.booking_id WHERE r.tenant_id = ? ORDER BY r.id DESC LIMIT 25');
+        $r = $mysqli->prepare('SELECT r.id, b.booking_ref, r.return_status, r.processed_at FROM returns r INNER JOIN bookings b ON b.id = r.booking_id AND b.tenant_id = r.tenant_id WHERE r.tenant_id = ? ORDER BY r.id DESC LIMIT 25');
         $r->bind_param('i', $tenantId);
         $r->execute();
         $rows = $r->get_result()->fetch_all(MYSQLI_ASSOC);
         $r->close();
 
-        $bi = $mysqli->prepare('SELECT bi.id, b.booking_ref, i.item_name, bi.quantity FROM booking_items bi INNER JOIN bookings b ON b.id = bi.booking_id INNER JOIN items i ON i.id = bi.item_id WHERE bi.tenant_id = ? ORDER BY bi.id DESC LIMIT 100');
+        $bi = $mysqli->prepare('SELECT bi.id, b.booking_ref, i.item_name, bi.quantity FROM booking_items bi INNER JOIN bookings b ON b.id = bi.booking_id AND b.tenant_id = bi.tenant_id INNER JOIN items i ON i.id = bi.item_id AND i.tenant_id = bi.tenant_id WHERE bi.tenant_id = ? ORDER BY bi.id DESC LIMIT 100');
         $bi->bind_param('i', $tenantId);
         $bi->execute();
         $bookingItems = $bi->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -34,7 +34,7 @@ $contentRenderer = function (): void {
     ?>
     <section class="grid cols-2">
         <article class="card">
-            <h3 style="margin-top:0;">Process Return</h3>
+            <h2 style="margin-top:0;">Process Return</h2>
             <form method="post" action="<?php echo e(app_url('actions/process_return.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Booking</label><select name="booking_id"><?php foreach ($bookings as $booking): ?><option value="<?php echo (int) $booking['id']; ?>"><?php echo e($booking['booking_ref']); ?></option><?php endforeach; ?></select></div>
@@ -50,7 +50,7 @@ $contentRenderer = function (): void {
             </form>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">Recent Returns</h3>
+            <h2 style="margin-top:0;">Recent Returns</h2>
             <table class="table">
                 <thead><tr><th>Booking</th><th>Status</th><th>Processed At</th></tr></thead>
                 <tbody>

@@ -21,6 +21,8 @@ if ($invoiceId <= 0 || $amount <= 0) {
     action_redirect_back('modules/receipts/index.php');
 }
 
+require_tenant_record('invoices', $invoiceId, 'invoice', 'modules/receipts/index.php');
+
 $receiptNo = 'RCT-' . date('Ymd') . '-' . strtoupper(substr(md5((string) microtime(true)), 0, 6));
 $receiptDate = date('Y-m-d');
 $mysqli = db();

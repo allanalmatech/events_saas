@@ -3,6 +3,8 @@ require_once __DIR__ . '/_bootstrap.php';
 
 action_require_post();
 require_auth();
+require_permission('broadcasts.create');
+enforceFeatureForCurrentTenant('has_broadcasts', 'subscriptions');
 
 $user = auth_user();
 $subject = post_str('subject');

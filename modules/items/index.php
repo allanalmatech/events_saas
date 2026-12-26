@@ -230,7 +230,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-item-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Inventory Item</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Inventory Item</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_item.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Item Name</label><input name="item_name" required></div>
@@ -245,7 +245,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-provider-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add External Provider</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add External Provider</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_external_provider.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Provider Name</label><input name="provider_name" required></div>
@@ -262,7 +262,7 @@ $contentRenderer = function (): void {
     <?php foreach ($rows as $row): ?>
         <div class="modal-backdrop" id="edit-item-<?php echo (int) $row['id']; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;">Edit Item: <?php echo e($row['item_name']); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;">Edit Item: <?php echo e($row['item_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <form method="post" action="<?php echo e(app_url('actions/update_item.php')); ?>" style="margin-bottom:10px;">
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="item_id" value="<?php echo (int) $row['id']; ?>">

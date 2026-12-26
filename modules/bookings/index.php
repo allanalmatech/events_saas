@@ -41,7 +41,7 @@ $contentRenderer = function (): void {
                 EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id) AS has_invoices,
                 EXISTS(SELECT 1 FROM returns r WHERE r.tenant_id = b.tenant_id AND r.booking_id = b.id) AS has_returns
                 FROM bookings b
-                INNER JOIN customers c ON c.id = b.customer_id
+                INNER JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
                 WHERE b.tenant_id = ?';
         $types = 'i';
         $params = [$tenantId];
@@ -211,7 +211,7 @@ $contentRenderer = function (): void {
         <?php $hasTransaction = !empty($row['has_invoices']) || !empty($row['has_returns']); ?>
         <div class="modal-backdrop" id="edit-booking-<?php echo (int) $row['id']; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;">Edit Booking: <?php echo e($row['booking_ref']); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;">Edit Booking: <?php echo e($row['booking_ref']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <form method="post" action="<?php echo e(app_url('actions/update_booking.php')); ?>">
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="booking_id" value="<?php echo (int) $row['id']; ?>">
@@ -236,7 +236,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="create-booking-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Create Booking</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Create Booking</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_booking.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Customer</label><select name="customer_id" required><?php foreach ($customers as $customer): ?><option value="<?php echo (int) $customer['id']; ?>"><?php echo e($customer['full_name']); ?></option><?php endforeach; ?></select></div>
@@ -251,7 +251,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-booking-item-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Item To Booking</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Item To Booking</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/add_booking_item.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Booking</label><select name="booking_id"><?php foreach ($rows as $row): ?><option value="<?php echo (int) $row['id']; ?>"><?php echo e($row['booking_ref']); ?></option><?php endforeach; ?></select></div>
@@ -265,7 +265,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-booking-service-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Service To Booking</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Service To Booking</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/add_booking_service.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Booking</label><select name="booking_id"><?php foreach ($rows as $row): ?><option value="<?php echo (int) $row['id']; ?>"><?php echo e($row['booking_ref']); ?></option><?php endforeach; ?></select></div>
@@ -279,7 +279,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-outsourced-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Outsourced Item</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Outsourced Item</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/add_outsourced_item.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Booking</label><select name="booking_id"><?php foreach ($rows as $row): ?><option value="<?php echo (int) $row['id']; ?>"><?php echo e($row['booking_ref']); ?></option><?php endforeach; ?></select></div>

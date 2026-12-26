@@ -44,10 +44,17 @@ if ($invCount > 0 || $retCount > 0) {
     action_redirect_back('modules/bookings/index.php');
 }
 
+$mysqli->begin_transaction();
+$detach = $mysqli->prepare('UPDATE outsourced_items SET booking_id = NULL WHERE booking_id = ? AND tenant_id = ?');
+$detach->bind_param('ii', $bookingId, $tenantId);
+$detach->execute();
+$detach->close();
+
 $del = $mysqli->prepare('DELETE FROM bookings WHERE id = ? AND tenant_id = ? LIMIT 1');
 $del->bind_param('ii', $bookingId, $tenantId);
 $del->execute();
 $del->close();
+$mysqli->commit();
 
 audit_log('bookings', 'delete', 'bookings', $bookingId, $booking, null);
 flash('success', 'Booking deleted.');

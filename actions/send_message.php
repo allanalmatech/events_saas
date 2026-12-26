@@ -4,6 +4,7 @@ require_once __DIR__ . '/_bootstrap.php';
 action_require_post();
 require_tenant_user();
 require_permission('messages.message');
+enforceFeatureForCurrentTenant('has_internal_messaging', 'subscriptions');
 
 $fromTenantId = (int) current_tenant_id();
 $toTenantId = (int) post_str('to_tenant_id', '0');
@@ -12,6 +13,11 @@ $message = post_str('message');
 
 if ($toTenantId <= 0 || $message === '') {
     flash('error', 'Recipient tenant and message are required.');
+    action_redirect_back('modules/messages/index.php');
+}
+
+if (!in_array($toTenantId, array_map('intval', array_column(contactable_tenants($fromTenantId), 'id')), true)) {
+    flash('error', 'That business is not open to messages.');
     action_redirect_back('modules/messages/index.php');
 }
 

@@ -14,6 +14,8 @@ if ($roleId <= 0) {
     action_redirect_back('modules/permissions/index.php');
 }
 
+require_tenant_record('roles', $roleId, 'role', 'modules/permissions/index.php');
+
 $mysqli = db();
 $mysqli->begin_transaction();
 

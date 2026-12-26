@@ -111,7 +111,7 @@ $contentRenderer = function () use ($isDirector): void {
     </div>
 
     <section class="card billing-panel" data-billing-panel="ledger">
-        <h3 style="margin-top:0;">Billing Ledger</h3>
+        <h2 style="margin-top:0;">Billing Ledger</h2>
         <table class="table">
             <thead><tr><?php if ($isDirector): ?><th>Tenant</th><?php endif; ?><th>Invoice</th><th>Charged</th><th>Paid</th><th>Balance</th><th>Due</th><th>Status</th></tr></thead>
             <tbody>
@@ -146,7 +146,7 @@ $contentRenderer = function () use ($isDirector): void {
     </section>
 
     <section class="card billing-panel" data-billing-panel="payments">
-        <h3 style="margin-top:0;">Billing Payments</h3>
+        <h2 style="margin-top:0;">Billing Payments</h2>
         <table class="table">
             <thead><tr><?php if ($isDirector): ?><th>Tenant</th><?php endif; ?><th>Invoice</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th><?php if ($isDirector): ?><th>Edit</th><th>Delete</th><?php endif; ?></tr></thead>
             <tbody>
@@ -179,7 +179,7 @@ $contentRenderer = function () use ($isDirector): void {
         <?php foreach ($payments as $pay): ?>
             <div class="modal-backdrop" id="billing-payment-edit-<?php echo (int) $pay['id']; ?>">
                 <div class="card modal-card">
-                    <div class="modal-header"><h3 style="margin:0;">Edit Billing Payment</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                    <div class="modal-header"><h2 style="margin:0;">Edit Billing Payment</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                     <form method="post" action="<?php echo e(app_url('actions/billing_payment_update.php')); ?>" class="smart-form">
                         <?php echo csrf_input(); ?>
                         <input type="hidden" name="payment_id" value="<?php echo (int) $pay['id']; ?>">
@@ -200,7 +200,7 @@ $contentRenderer = function () use ($isDirector): void {
     <?php if ($isDirector): ?>
     <div class="modal-backdrop" id="billing-invoice-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Create Billing Invoice</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Create Billing Invoice</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Create a tenant billing invoice for the current cycle and due date.</p>
             <form method="post" action="<?php echo e(app_url('actions/billing_invoice.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>
@@ -223,7 +223,7 @@ $contentRenderer = function () use ($isDirector): void {
 
     <div class="modal-backdrop" id="billing-payment-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Record Billing Payment</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Record Billing Payment</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Capture payment against a billing invoice and keep lock status accurate.</p>
             <form method="post" action="<?php echo e(app_url('actions/billing_payment.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>

@@ -66,7 +66,23 @@ $contentRenderer = function (): void {
             $stmt->close();
         }
     }
+
+    $updates = [];
+    if ($isDirector && $mysqli) {
+        require_once __DIR__ . '/../../includes/migrator.php';
+        $updates = pending_migrations($mysqli, __DIR__ . '/../../migrations');
+    }
     ?>
+    <?php if ($updates): ?>
+        <section class="card" style="margin-bottom:14px;">
+            <h2 style="margin-top:0;">The database needs an update</h2>
+            <p>This version of the app comes with <?php echo count($updates); ?> database <?php echo count($updates) === 1 ? 'update' : 'updates'; ?>, including the locks that keep each business's records apart. Back up the database first, then run them.</p>
+            <form method="post" action="<?php echo e(app_url('actions/run_migrations.php')); ?>">
+                <?php echo csrf_input(); ?>
+                <button class="btn btn-primary" type="submit" data-confirm="Have you backed up the database? The update changes its structure.">Update the database</button>
+            </form>
+        </section>
+    <?php endif; ?>
     <section class="grid cols-4" style="margin-bottom:14px;">
         <article class="card"><div class="muted"><?php echo auth_role() === 'director' ? 'Total Tenants' : 'Overdue Billing Invoices'; ?></div><div class="kpi"><?php echo (int) $cards['tenants']; ?></div></article>
         <article class="card"><div class="muted">Bookings</div><div class="kpi"><?php echo (int) $cards['bookings']; ?></div></article>
@@ -76,7 +92,7 @@ $contentRenderer = function (): void {
 
     <section class="grid cols-2">
         <article class="card">
-            <h3 style="margin-top:0;">Quick Actions</h3>
+            <h2 style="margin-top:0;">Quick Actions</h2>
             <p class="muted">Use these shortcuts to run daily operations quickly.</p>
             <?php if ($isDirector): ?>
                 <a class="btn btn-primary" href="<?php echo e(app_url('modules/billing/index.php')); ?>">Create Billing Invoice</a>
@@ -87,7 +103,7 @@ $contentRenderer = function (): void {
             <?php endif; ?>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">Unread Ticket Alerts (<?php echo (int) $unreadTickets; ?>)</h3>
+            <h2 style="margin-top:0;">Unread Ticket Alerts (<?php echo (int) $unreadTickets; ?>)</h2>
             <?php if ($ticketAlerts): ?>
                 <ul class="muted" style="margin-bottom:0;">
                     <?php foreach ($ticketAlerts as $ticket): ?>

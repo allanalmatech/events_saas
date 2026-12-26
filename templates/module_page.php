@@ -8,8 +8,7 @@ $moduleDescription = $moduleDescription ?? 'Module workspace';
 $modulePermission = $modulePermission ?? $moduleKey . '.view';
 
 if (auth_role() === 'tenant_user' && !can($modulePermission) && !auth_user()['is_super_admin']) {
-    http_response_code(403);
-    exit('Missing permission: ' . e($modulePermission));
+    stop_with_page(403, 'You do not have access to this page', 'Ask your business owner to give you the permission "' . $modulePermission . '".');
 }
 
 if (auth_role() === 'tenant_user') {
@@ -34,14 +33,15 @@ include __DIR__ . '/header.php';
 <div class="app">
     <?php include __DIR__ . '/sidebar.php'; ?>
     <div class="sidebar-overlay" data-sidebar-close></div>
-    <main class="main">
+    <div class="main">
         <?php include __DIR__ . '/topbar.php'; ?>
+        <main id="main" tabindex="-1">
 
-        <?php if ($m = flash('error')): ?><div class="alert error"><?php echo e($m); ?></div><?php endif; ?>
-        <?php if ($m = flash('success')): ?><div class="alert success"><?php echo e($m); ?></div><?php endif; ?>
+        <?php if ($m = flash('error')): ?><div class="alert error" role="alert"><?php echo e($m); ?></div><?php endif; ?>
+        <?php if ($m = flash('success')): ?><div class="alert success" role="status"><?php echo e($m); ?></div><?php endif; ?>
 
         <section class="glass" style="padding:18px; margin-bottom:16px;">
-            <h2 style="margin-top:0;"><?php echo e($pageTitle); ?></h2>
+            <h1 class="page-title"><?php echo e($pageTitle); ?></h1>
             <p class="muted" style="margin-bottom:0;"><?php echo e($moduleDescription); ?></p>
         </section>
 
@@ -52,6 +52,7 @@ include __DIR__ . '/header.php';
                 <p class="muted" style="margin:0;">This module layout is ready for full business workflows, forms, and reports.</p>
             </section>
         <?php endif; ?>
-    </main>
+        </main>
+    </div>
 </div>
 <?php include __DIR__ . '/footer.php'; ?>

@@ -15,7 +15,7 @@ $contentRenderer = function (): void {
     }
     ?>
     <section class="card">
-        <h3 style="margin-top:0;">Tenant Queue</h3>
+        <h2 style="margin-top:0;">Tenant Queue</h2>
         <table class="table">
             <thead><tr><th>Business</th><th>Email</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>

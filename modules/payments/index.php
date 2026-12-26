@@ -18,7 +18,7 @@ $contentRenderer = function (): void {
         $invoices = $i->get_result()->fetch_all(MYSQLI_ASSOC);
         $i->close();
 
-        $p = $mysqli->prepare('SELECT p.payment_date, i.invoice_no, p.amount, p.payment_method, p.payment_reference FROM payments p INNER JOIN invoices i ON i.id = p.invoice_id WHERE p.tenant_id = ? ORDER BY p.id DESC LIMIT 30');
+        $p = $mysqli->prepare('SELECT p.payment_date, i.invoice_no, p.amount, p.payment_method, p.payment_reference FROM payments p INNER JOIN invoices i ON i.id = p.invoice_id AND i.tenant_id = p.tenant_id WHERE p.tenant_id = ? ORDER BY p.id DESC LIMIT 30');
         $p->bind_param('i', $tenantId);
         $p->execute();
         $rows = $p->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -35,7 +35,7 @@ $contentRenderer = function (): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Recent Payments</h3>
+            <h2 style="margin:0;">Recent Payments</h2>
             <button class="btn btn-primary" type="button" data-modal-open="record-payment-modal">+ Record Payment</button>
         </div>
 
@@ -57,7 +57,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="record-payment-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Record Payment</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Record Payment</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_payment.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Invoice</label><select name="invoice_id"><?php foreach ($invoices as $invoice): ?><option value="<?php echo (int) $invoice['id']; ?>"><?php echo e($invoice['invoice_no']); ?> (Bal: <?php echo number_format((float) $invoice['balance_amount'], 2); ?>)</option><?php endforeach; ?></select></div>

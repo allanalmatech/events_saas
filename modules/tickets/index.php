@@ -48,7 +48,7 @@ $contentRenderer = function (): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Ticket List</h3>
+            <h2 style="margin:0;">Ticket List</h2>
             <div class="toolbar-actions">
                 <button class="btn btn-primary" type="button" data-modal-open="ticket-create-modal">Open Ticket</button>
                 <button class="btn btn-ghost" type="button" data-modal-open="ticket-reply-modal">Reply To Ticket</button>
@@ -73,7 +73,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="ticket-create-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Open Ticket</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Open Ticket</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Create a support issue with priority and clear summary.</p>
             <form method="post" action="<?php echo e(app_url('actions/create_ticket.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>
@@ -90,7 +90,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="ticket-reply-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Reply To Ticket</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Reply To Ticket</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Choose ticket by subject to avoid ID mix-ups.</p>
             <form method="post" action="<?php echo e(app_url('actions/reply_ticket.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>

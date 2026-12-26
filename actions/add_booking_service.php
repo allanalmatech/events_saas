@@ -17,6 +17,9 @@ if ($bookingId <= 0 || $serviceId <= 0 || $quantity <= 0) {
     action_redirect_back('modules/bookings/index.php');
 }
 
+require_tenant_record('bookings', $bookingId, 'booking', 'modules/bookings/index.php');
+require_tenant_record('services', $serviceId, 'service', 'modules/bookings/index.php');
+
 $amount = $quantity * $rate;
 $stmt = db()->prepare('INSERT INTO booking_services (tenant_id, booking_id, service_id, quantity, rate, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())');
 $stmt->bind_param('iiiidd', $tenantId, $bookingId, $serviceId, $quantity, $rate, $amount);

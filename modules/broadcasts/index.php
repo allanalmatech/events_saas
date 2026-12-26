@@ -11,12 +11,13 @@ $contentRenderer = function (): void {
     $rows = [];
     if ($mysqli = db_try()) {
         if (auth_role() === 'director') {
-            $q = $mysqli->query('SELECT sender_type, subject, audience_type, created_at FROM broadcasts ORDER BY id DESC LIMIT 40');
+            $q = $mysqli->query('SELECT sender_type, subject, audience_type, created_at FROM broadcasts WHERE sender_type = "director" ORDER BY id DESC LIMIT 40');
             $rows = $q ? $q->fetch_all(MYSQLI_ASSOC) : [];
         } elseif ($tenantId) {
-            $stmt = $mysqli->prepare('SELECT sender_type, subject, audience_type, created_at FROM broadcasts WHERE tenant_id = ? ORDER BY id DESC LIMIT 40');
+            $stmt = $mysqli->prepare('SELECT sender_type, subject, audience_type, created_at FROM broadcasts WHERE tenant_id = ? OR (tenant_id IS NULL AND audience_type = "super_admins" AND ? = 1) ORDER BY id DESC LIMIT 40');
             $tid = (int) $tenantId;
-            $stmt->bind_param('i', $tid);
+            $isOwner = !empty(auth_user()['is_super_admin']) ? 1 : 0;
+            $stmt->bind_param('ii', $tid, $isOwner);
             $stmt->execute();
             $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $stmt->close();
@@ -25,7 +26,7 @@ $contentRenderer = function (): void {
     ?>
     <section class="grid cols-2">
         <article class="card">
-            <h3 style="margin-top:0;">Send Broadcast</h3>
+            <h2 style="margin-top:0;">Send Broadcast</h2>
             <form method="post" action="<?php echo e(app_url('actions/send_broadcast.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Subject</label><input name="subject" required></div>
@@ -34,7 +35,7 @@ $contentRenderer = function (): void {
             </form>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">History</h3>
+            <h2 style="margin-top:0;">History</h2>
             <table class="table">
                 <thead><tr><th>Sender</th><th>Subject</th><th>Audience</th><th>Date</th></tr></thead>
                 <tbody>

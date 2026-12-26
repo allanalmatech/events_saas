@@ -163,7 +163,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-service-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Service</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Service</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_service.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Service Name</label><input name="service_name" required></div>
@@ -179,7 +179,7 @@ $contentRenderer = function (): void {
         <?php $inUse = !empty($row['in_booking']) || !empty($row['in_invoice']); ?>
         <div class="modal-backdrop" id="edit-service-<?php echo (int) $row['id']; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;">Edit Service: <?php echo e($row['service_name']); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;">Edit Service: <?php echo e($row['service_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <form method="post" action="<?php echo e(app_url('actions/update_service.php')); ?>">
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="service_id" value="<?php echo (int) $row['id']; ?>">

@@ -23,7 +23,7 @@ $contentRenderer = function (): void {
                 $stmt->close();
             }
         } else {
-            $stmt = $mysqli->prepare('SELECT u.full_name, u.email, u.phone, u.profile_image_path, u.is_super_admin, r.role_name FROM tenant_users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND u.tenant_id = ? LIMIT 1');
+            $stmt = $mysqli->prepare('SELECT u.full_name, u.email, u.phone, u.profile_image_path, u.is_super_admin, r.role_name FROM tenant_users u LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id WHERE u.id = ? AND u.tenant_id = ? LIMIT 1');
             if ($stmt) {
                 $stmt->bind_param('ii', $id, $tenantId);
                 $stmt->execute();
@@ -145,7 +145,7 @@ $contentRenderer = function (): void {
     <div class="modal-backdrop" id="crop-photo-modal">
         <div class="card modal-card" style="max-width:520px;">
             <div class="modal-header">
-                <h3 style="margin:0;">Edit Profile Image</h3>
+                <h2 style="margin:0;">Edit Profile Image</h2>
                 <button class="btn btn-ghost" type="button" data-modal-close>Close</button>
             </div>
 

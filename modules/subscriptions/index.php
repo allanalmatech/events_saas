@@ -67,7 +67,7 @@ $contentRenderer = function () use ($isDirector): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Subscription Records</h3>
+            <h2 style="margin:0;">Subscription Records</h2>
         </div>
         <table class="table">
             <thead>
@@ -103,7 +103,7 @@ $contentRenderer = function () use ($isDirector): void {
     <?php if ($isDirector): ?>
     <div class="modal-backdrop" id="subscription-plan-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Update Tenant Plan</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Update Tenant Plan</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Assign a new plan, billing cycle, and apply immediately or at next renewal.</p>
             <form method="post" action="<?php echo e(app_url('actions/subscription_update.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>
@@ -121,7 +121,7 @@ $contentRenderer = function () use ($isDirector): void {
 
     <div class="modal-backdrop" id="subscription-status-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Transition Subscription Status</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Transition Subscription Status</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <p class="smart-note">Use this for operational transitions like overdue, suspended, locked, or cancelled.</p>
             <form method="post" action="<?php echo e(app_url('actions/set_subscription_status.php')); ?>" class="smart-form">
                 <?php echo csrf_input(); ?>
@@ -136,7 +136,7 @@ $contentRenderer = function () use ($isDirector): void {
 
     <div class="modal-backdrop" id="subscription-summary-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Tenant Subscription Summary</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Tenant Subscription Summary</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <div class="summary-grid" id="subscription-summary-grid">
                 <div class="summary-item"><b>Tenant</b><span data-summary="tenant_name">-</span></div>
                 <div class="summary-item"><b>Tenant ID</b><span data-summary="tenant_id">-</span></div>

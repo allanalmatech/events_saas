@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/includes/migrator.php';
+
 $baseDir = __DIR__;
 $migrationDir = $baseDir . DIRECTORY_SEPARATOR . 'migrations';
 $includesDir = $baseDir . DIRECTORY_SEPARATOR . 'includes';
@@ -121,83 +123,6 @@ function guessAppUrl(): string
     $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
     $script = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/setup.php';
     return rtrim($scheme . '://' . $host . str_replace('setup.php', '', $script), '/');
-}
-
-function runMigrations(mysqli $mysqli, string $migrationDir, array &$messages): void
-{
-    $files = glob($migrationDir . DIRECTORY_SEPARATOR . '*.sql');
-    if (!$files) {
-        throw new RuntimeException('No SQL migration files found in migrations directory.');
-    }
-
-    sort($files, SORT_NATURAL);
-
-    foreach ($files as $filePath) {
-        $migrationName = basename($filePath);
-        if (isMigrationApplied($mysqli, $migrationName)) {
-            $messages[] = 'Skipped already applied migration: ' . $migrationName;
-            continue;
-        }
-
-        $sql = file_get_contents($filePath);
-        if ($sql === false || trim($sql) === '') {
-            throw new RuntimeException('Migration file is empty or unreadable: ' . $migrationName);
-        }
-
-        if (!$mysqli->multi_query($sql)) {
-            throw new RuntimeException('Migration failed (' . $migrationName . '): ' . $mysqli->error);
-        }
-
-        do {
-            if ($result = $mysqli->store_result()) {
-                $result->free();
-            }
-        } while ($mysqli->more_results() && $mysqli->next_result());
-
-        if ($mysqli->errno) {
-            throw new RuntimeException('Migration execution error (' . $migrationName . '): ' . $mysqli->error);
-        }
-
-        if (tableExists($mysqli, 'migrations')) {
-            $stmt = $mysqli->prepare('INSERT INTO migrations (migration_name) VALUES (?)');
-            if ($stmt) {
-                $stmt->bind_param('s', $migrationName);
-                $stmt->execute();
-                $stmt->close();
-            }
-        }
-
-        $messages[] = 'Applied migration: ' . $migrationName;
-    }
-}
-
-function tableExists(mysqli $mysqli, string $tableName): bool
-{
-    $safeTable = $mysqli->real_escape_string($tableName);
-    $result = $mysqli->query("SHOW TABLES LIKE '{$safeTable}'");
-    if (!$result) {
-        return false;
-    }
-    $exists = $result->num_rows > 0;
-    $result->free();
-    return $exists;
-}
-
-function isMigrationApplied(mysqli $mysqli, string $migrationName): bool
-{
-    if (!tableExists($mysqli, 'migrations')) {
-        return false;
-    }
-    $stmt = $mysqli->prepare('SELECT id FROM migrations WHERE migration_name = ? LIMIT 1');
-    if (!$stmt) {
-        return false;
-    }
-    $stmt->bind_param('s', $migrationName);
-    $stmt->execute();
-    $stmt->store_result();
-    $applied = $stmt->num_rows > 0;
-    $stmt->close();
-    return $applied;
 }
 
 function createDirectorUser(mysqli $mysqli, string $name, string $email, string $plainPassword): void

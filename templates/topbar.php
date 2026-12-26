@@ -66,11 +66,11 @@ if ($profileImagePath !== '') {
     }
 }
 ?>
-<div class="topbar">
+<header class="topbar">
     <div class="topbar-left">
         <div class="topbar-controls">
-            <button class="btn btn-ghost icon-btn" id="sidebar-open" type="button" title="Open Menu"><i class="fa-solid fa-bars"></i></button>
-            <button class="btn btn-ghost icon-btn" id="sidebar-toggle" type="button" title="Collapse Sidebar"><i class="fa-solid fa-angles-left"></i></button>
+            <button class="btn btn-ghost icon-btn" id="sidebar-open" type="button" title="Open menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><i aria-hidden="true" class="fa-solid fa-bars"></i></button>
+            <button class="btn btn-ghost icon-btn" id="sidebar-toggle" type="button" title="Collapse menu" aria-label="Collapse menu" aria-controls="sidebar" aria-pressed="false"><i aria-hidden="true" class="fa-solid fa-angles-left"></i></button>
         </div>
         <div>
             <strong><?php echo e($pageTitle ?? 'Dashboard'); ?></strong>
@@ -80,7 +80,8 @@ if ($profileImagePath !== '') {
         </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:10px;">
+    <div class="topbar-right">
+        <button class="btn btn-ghost icon-btn" type="button" title="Accessibility options" aria-label="Accessibility options" data-a11y-open><i class="fa-solid fa-universal-access" aria-hidden="true"></i></button>
         <?php if ($roleType === 'tenant_user' || $roleType === 'director'): ?>
             <form method="post" action="<?php echo e(app_url('actions/change_theme.php')); ?>" id="account-theme-toggle-form">
                 <?php if ($roleType === 'tenant_user'): ?>
@@ -89,18 +90,18 @@ if ($profileImagePath !== '') {
                     <input type="hidden" name="dark_mode_enabled" id="account-dark-mode-input" value="<?php echo $darkModeEnabled ? '1' : '0'; ?>">
                 <?php endif; ?>
                 <label class="theme-switch" for="account-dark-mode-toggle">
-                    <span class="theme-switch-label" title="Light mode"><i class="fa-solid fa-sun"></i></span>
-                    <input type="checkbox" class="theme-switch-input" id="account-dark-mode-toggle" aria-label="Toggle dark mode" <?php echo ($roleType === 'tenant_user' ? $darkModeEnabled : false) ? 'checked' : ''; ?>>
+                    <span class="theme-switch-label" title="Light mode"><i aria-hidden="true" class="fa-solid fa-sun"></i></span>
+                    <input type="checkbox" class="theme-switch-input" id="account-dark-mode-toggle" role="switch" aria-label="Dark mode" <?php echo ($roleType === 'tenant_user' ? $darkModeEnabled : false) ? 'checked' : ''; ?>>
                     <span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-knob"></span></span>
-                    <span class="theme-switch-label" title="Dark mode"><i class="fa-solid fa-moon"></i></span>
+                    <span class="theme-switch-label" title="Dark mode"><i aria-hidden="true" class="fa-solid fa-moon"></i></span>
                 </label>
             </form>
         <?php endif; ?>
 
         <details class="account-menu">
-            <summary class="account-trigger" title="Ticket notifications">
+            <summary class="account-trigger" title="Ticket notifications" aria-label="Ticket notifications, <?php echo (int) $ticketUnreadCount; ?> open">
                 <span class="account-icon notification-icon-wrap">
-                    <i class="fa-solid fa-bell"></i>
+                    <i class="fa-solid fa-bell" aria-hidden="true"></i>
                     <?php if ($ticketUnreadCount > 0): ?><span class="notif-badge"><?php echo (int) $ticketUnreadCount; ?></span><?php endif; ?>
                 </span>
             </summary>
@@ -124,26 +125,28 @@ if ($profileImagePath !== '') {
         </details>
 
         <details class="account-menu">
-            <summary class="account-trigger" title="Account menu">
+            <summary class="account-trigger" title="Account menu" aria-label="Account menu">
                 <span class="account-icon">
                     <?php if ($profileImageUrl !== ''): ?>
-                        <img src="<?php echo e($profileImageUrl); ?>" alt="Profile picture" class="account-avatar">
+                        <img src="<?php echo e($profileImageUrl); ?>" alt="" class="account-avatar">
                     <?php else: ?>
-                        <i class="fa-solid fa-user"></i>
+                        <i class="fa-solid fa-user" aria-hidden="true"></i>
                     <?php endif; ?>
-                    <?php if ($ticketUnreadCount > 0): ?><span class="notif-badge"><?php echo (int) $ticketUnreadCount; ?></span><?php endif; ?>
                 </span>
             </summary>
             <div class="account-panel card">
                 <?php if ($profileImageUrl !== ''): ?>
-                    <div style="margin-bottom:8px;"><img src="<?php echo e($profileImageUrl); ?>" alt="Profile picture" class="account-avatar account-avatar-large"></div>
+                    <div style="margin-bottom:8px;"><img src="<?php echo e($profileImageUrl); ?>" alt="" class="account-avatar account-avatar-large"></div>
                 <?php endif; ?>
                 <div><strong><?php echo e($user['name'] ?? 'Guest'); ?></strong></div>
                 <div class="muted">Role: <?php echo e($roleLabel); ?></div>
                 <div class="muted"><?php echo e($user['email'] ?? '-'); ?></div>
                 <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
                     <a class="btn btn-ghost" href="<?php echo e(app_url('modules/profile/index.php')); ?>">Profile</a>
-                    <a class="btn btn-ghost" href="<?php echo e(app_url('actions/logout.php')); ?>">Logout</a>
+                    <form method="post" action="<?php echo e(app_url('actions/logout.php')); ?>">
+                        <?php echo csrf_input(); ?>
+                        <button class="btn btn-ghost" type="submit">Sign out</button>
+                    </form>
                 </div>
             </div>
         </details>
@@ -187,41 +190,26 @@ if ($profileImagePath !== '') {
             var menus = document.querySelectorAll('.account-menu');
             for (var i = 0; i < menus.length; i++) {
                 (function (menu) {
-                    var closeTimer = null;
-
-                    function openMenu() {
-                        if (closeTimer) {
-                            window.clearTimeout(closeTimer);
-                            closeTimer = null;
-                        }
-                        menu.open = true;
-                    }
-
-                    function closeMenuDelayed() {
-                        if (closeTimer) {
-                            window.clearTimeout(closeTimer);
-                        }
-                        closeTimer = window.setTimeout(function () {
+                    menu.addEventListener('keydown', function (event) {
+                        if (event.key === 'Escape' && menu.open) {
                             menu.open = false;
-                        }, 180);
-                    }
-
-                    menu.addEventListener('mouseenter', function () {
-                        openMenu();
-                    });
-                    menu.addEventListener('mouseleave', function () {
-                        closeMenuDelayed();
-                    });
-                    menu.addEventListener('focusin', function () {
-                        openMenu();
+                            menu.querySelector('summary').focus();
+                        }
                     });
                     menu.addEventListener('focusout', function (event) {
-                        if (!menu.contains(event.relatedTarget)) {
-                            closeMenuDelayed();
+                        if (event.relatedTarget && !menu.contains(event.relatedTarget)) {
+                            menu.open = false;
                         }
                     });
                 })(menus[i]);
             }
+            document.addEventListener('click', function (event) {
+                for (var j = 0; j < menus.length; j++) {
+                    if (!menus[j].contains(event.target)) {
+                        menus[j].open = false;
+                    }
+                }
+            });
         })();
     </script>
-</div>
+</header>

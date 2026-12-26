@@ -15,6 +15,8 @@ if ($userId <= 0 || $permissionId <= 0 || !in_array($grantType, ['allow', 'deny'
     action_redirect_back('modules/permissions/index.php');
 }
 
+require_tenant_record('tenant_users', $userId, 'user', 'modules/permissions/index.php');
+
 $stmt = db()->prepare('INSERT INTO user_permissions (tenant_id, user_id, permission_id, grant_type) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE grant_type = VALUES(grant_type)');
 $stmt->bind_param('iiis', $tenantId, $userId, $permissionId, $grantType);
 $stmt->execute();

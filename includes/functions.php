@@ -14,12 +14,25 @@ require_once __DIR__ . '/feature_limits.php';
 require_once __DIR__ . '/billing.php';
 require_once __DIR__ . '/theme.php';
 require_once __DIR__ . '/marketplace.php';
+require_once __DIR__ . '/mail.php';
+
+set_exception_handler(function (Throwable $exception): void {
+    error_log((string) $exception);
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, $exception->getMessage() . PHP_EOL);
+        exit(1);
+    }
+    if (!headers_sent()) {
+        http_response_code(500);
+    }
+    include __DIR__ . '/../templates/error_page.php';
+    exit;
+});
 
 function app_boot(): void
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
-    }
+    start_secure_session();
+    auth_refresh();
 
     $tz = $_SESSION['auth_user']['timezone'] ?? null;
     if (is_string($tz) && $tz !== '' && in_array($tz, timezone_identifiers_list(), true)) {

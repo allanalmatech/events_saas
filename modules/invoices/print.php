@@ -10,7 +10,7 @@ if ($invoiceId <= 0) {
     exit('Invoice not specified.');
 }
 
-$stmt = db()->prepare('SELECT i.*, c.full_name AS customer_name, c.phone AS customer_phone, t.business_name, t.email AS business_email, t.phone AS business_phone FROM invoices i INNER JOIN customers c ON c.id = i.customer_id INNER JOIN tenants t ON t.id = i.tenant_id WHERE i.id = ? AND i.tenant_id = ? LIMIT 1');
+$stmt = db()->prepare('SELECT i.*, c.full_name AS customer_name, c.phone AS customer_phone, t.business_name, t.email AS business_email, t.phone AS business_phone FROM invoices i INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id INNER JOIN tenants t ON t.id = i.tenant_id WHERE i.id = ? AND i.tenant_id = ? LIMIT 1');
 $stmt->bind_param('ii', $invoiceId, $tenantId);
 $stmt->execute();
 $invoice = $stmt->get_result()->fetch_assoc();

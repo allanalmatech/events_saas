@@ -35,14 +35,14 @@ function theme_palettes(): array
     return [
         'brown_default' => ['bg' => '#141312', 'surface' => '#1c1b1a', 'text' => '#e6e2df', 'muted' => '#c7b8b2', 'primary' => '#e7bdb1'],
         'dark_terra' => ['bg' => '#0f1215', 'surface' => '#171c22', 'text' => '#dfe7ef', 'muted' => '#9fb0c0', 'primary' => '#d5a27f'],
-        'blue_modern' => ['bg' => '#eef3fa', 'surface' => '#ffffff', 'text' => '#172433', 'muted' => '#607289', 'primary' => '#2f73c8'],
-        'green_growth' => ['bg' => '#edf6f0', 'surface' => '#ffffff', 'text' => '#1b3324', 'muted' => '#5f7e69', 'primary' => '#2c8b57'],
-        'gold_royal' => ['bg' => '#f6f2e8', 'surface' => '#fffdf7', 'text' => '#3a2f19', 'muted' => '#7d6d4e', 'primary' => '#b78a1e'],
-        'maroon_classic' => ['bg' => '#f5eeee', 'surface' => '#ffffff', 'text' => '#3d1f24', 'muted' => '#87636a', 'primary' => '#8d2d43'],
-        'purple_accent' => ['bg' => '#f2eff9', 'surface' => '#ffffff', 'text' => '#2e2147', 'muted' => '#72628f', 'primary' => '#6d4acb'],
-        'gray_professional' => ['bg' => '#eef0f2', 'surface' => '#ffffff', 'text' => '#26313d', 'muted' => '#65717e', 'primary' => '#48637f'],
-        'teal_fresh' => ['bg' => '#eaf7f6', 'surface' => '#ffffff', 'text' => '#153739', 'muted' => '#527f80', 'primary' => '#1f8b8d'],
-        'light_modern' => ['bg' => '#f7f8fb', 'surface' => '#ffffff', 'text' => '#1f2430', 'muted' => '#697181', 'primary' => '#4f6bd7'],
+        'blue_modern' => ['bg' => '#eef3fa', 'surface' => '#ffffff', 'text' => '#172433', 'muted' => '#55667c', 'primary' => '#2a67b5'],
+        'green_growth' => ['bg' => '#edf6f0', 'surface' => '#ffffff', 'text' => '#1b3324', 'muted' => '#4d6a56', 'primary' => '#237347'],
+        'gold_royal' => ['bg' => '#f6f2e8', 'surface' => '#ffffff', 'text' => '#3a2f19', 'muted' => '#6b5c3f', 'primary' => '#80600f'],
+        'maroon_classic' => ['bg' => '#f5eeee', 'surface' => '#ffffff', 'text' => '#3d1f24', 'muted' => '#7a565d', 'primary' => '#8d2d43'],
+        'purple_accent' => ['bg' => '#f2eff9', 'surface' => '#ffffff', 'text' => '#2e2147', 'muted' => '#675784', 'primary' => '#6d4acb'],
+        'gray_professional' => ['bg' => '#eef0f2', 'surface' => '#ffffff', 'text' => '#26313d', 'muted' => '#56616d', 'primary' => '#48637f'],
+        'teal_fresh' => ['bg' => '#eaf7f6', 'surface' => '#ffffff', 'text' => '#153739', 'muted' => '#406868', 'primary' => '#176f71'],
+        'light_modern' => ['bg' => '#f7f8fb', 'surface' => '#ffffff', 'text' => '#1f2430', 'muted' => '#5c6474', 'primary' => '#4560c6'],
     ];
 }
 
@@ -101,8 +101,8 @@ function current_theme_tokens(): array
         'primary' => $base['primary'],
         'primary_strong' => $base['primary'],
         'on_primary' => $base['surface'] === '#ffffff' ? '#ffffff' : '#2b1c17',
-        'danger' => '#d94b4b',
-        'success' => '#289a57',
+        'danger' => $base['surface'] === '#ffffff' ? '#b3261e' : '#ff8f84',
+        'success' => $base['surface'] === '#ffffff' ? '#1d7340' : '#7ddca0',
         'outline' => $base['surface'] === '#ffffff' ? 'rgba(30, 42, 56, 0.14)' : 'rgba(156, 141, 137, 0.2)',
         'sidebar_bg' => $base['surface'] === '#ffffff' ? 'rgba(255, 255, 255, 0.94)' : 'rgba(20, 19, 18, 0.8)',
         'sidebar_flyout_bg' => $base['surface'] === '#ffffff' ? 'rgba(255, 255, 255, 0.98)' : 'rgba(20, 19, 18, 0.96)',
@@ -116,6 +116,9 @@ function current_theme_tokens(): array
         $tokens['surface_strong'] = 'rgba(37, 44, 55, 0.85)';
         $tokens['text'] = '#e6edf5';
         $tokens['muted'] = '#b8c4d0';
+        // Theme colours are picked for light pages, so lighten them until they read on a dark one.
+        $tokens['primary'] = 'color-mix(in srgb, ' . $base['primary'] . ' 45%, #ffffff)';
+        $tokens['primary_strong'] = $tokens['primary'];
         $tokens['outline'] = 'rgba(154, 170, 188, 0.22)';
         $tokens['danger'] = '#ff8f84';
         $tokens['success'] = '#7ddca0';

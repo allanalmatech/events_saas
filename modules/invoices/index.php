@@ -114,7 +114,7 @@ $contentRenderer = function (): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Recent Invoices</h3>
+            <h2 style="margin:0;">Recent Invoices</h2>
             <button class="btn btn-primary" type="button" data-modal-open="add-invoice-modal">+ Invoice</button>
         </div>
 
@@ -140,7 +140,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-invoice-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Create Invoice</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Create Invoice</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_invoice.php')); ?>" id="invoice-form">
                 <?php echo csrf_input(); ?>
                 <div class="field">
@@ -160,7 +160,7 @@ $contentRenderer = function (): void {
                 <div class="field"><label>Issue Date</label><input type="date" name="issue_date" value="<?php echo e(date('Y-m-d')); ?>"></div>
                 <div class="field"><label>Due Date</label><input type="date" name="due_date"></div>
 
-                <h4 style="margin:6px 0 10px;">Invoice Lines (Hired or Bought Items)</h4>
+                <h3 style="margin:6px 0 10px;">Invoice Lines (Hired or Bought Items)</h3>
                 <div id="invoice-lines"></div>
                 <button class="btn btn-ghost" type="button" id="add-invoice-line">+ Add Line</button>
 
@@ -173,7 +173,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-customer-inline-modal">
         <div class="card modal-card" style="max-width:520px;">
-            <div class="modal-header"><h3 style="margin:0;">Add Customer</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Customer</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form id="add-customer-inline-form">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Full Name</label><input name="full_name" required></div>

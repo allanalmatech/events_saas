@@ -11,19 +11,35 @@ $ownerName = post_str('owner_name');
 $ownerEmail = post_str('owner_email');
 $ownerPassword = (string) ($_POST['owner_password'] ?? '');
 
+// Kept so a mistake does not mean typing everything again. The password is never kept.
+$_SESSION['register_form'] = [
+    'business_name' => $businessName,
+    'business_email' => $businessEmail,
+    'business_phone' => $businessPhone,
+    'business_timezone' => $businessTimezone,
+    'owner_name' => $ownerName,
+    'owner_email' => $ownerEmail,
+];
+
 if ($businessName === '' || $businessEmail === '' || $ownerName === '' || $ownerEmail === '' || strlen($ownerPassword) < 8) {
-    flash('error', 'Please fill all required fields and use at least 8 characters for password.');
+    flash('error', 'Fill in every field, and use at least 8 characters for the password.');
     redirect('register.php');
 }
 
 if (!filter_var($businessEmail, FILTER_VALIDATE_EMAIL) || !filter_var($ownerEmail, FILTER_VALIDATE_EMAIL)) {
-    flash('error', 'Invalid email format provided.');
+    flash('error', 'One of the email addresses is not complete. Check both and try again.');
     redirect('register.php');
 }
 
 if (!in_array($businessTimezone, timezone_identifiers_list(), true)) {
     $businessTimezone = APP_TIMEZONE;
 }
+
+if (auth_too_many_attempts('register', $ownerEmail)) {
+    flash('error', 'Too many sign-up attempts. Wait 15 minutes and try again.');
+    redirect('register.php');
+}
+auth_record_attempt('register', $ownerEmail);
 
 $mysqli = db();
 $mysqli->begin_transaction();
@@ -73,11 +89,18 @@ try {
 
     $mysqli->commit();
 
+    unset($_SESSION['register_form']);
     audit_log('auth', 'tenant_signup', 'tenants', $tenantId, null, ['owner_user_id' => $ownerUserId]);
-    flash('success', 'Signup received. Your account is pending Director approval.');
+    flash('success', 'Your account is created. You can sign in as soon as it is approved.');
     redirect('login.php');
 } catch (Throwable $exception) {
     $mysqli->rollback();
-    flash('error', 'Signup failed: ' . $exception->getMessage());
+    $duplicate = (int) $exception->getCode() === 1062;
+    if (!$duplicate) {
+        error_log('Sign-up failed: ' . $exception->getMessage());
+    }
+    flash('error', $duplicate
+        ? 'That business email is already registered. Sign in, or use a different business email.'
+        : 'Your account could not be created. Check the details and try again.');
     redirect('register.php');
 }

@@ -33,7 +33,7 @@ $contentRenderer = function (): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Plan Matrix</h3>
+            <h2 style="margin:0;">Plan Matrix</h2>
             <button class="btn btn-primary" type="button" data-modal-open="plan-add-modal">+ New Plan</button>
         </div>
         <table class="table">
@@ -57,7 +57,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="plan-add-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Create New Plan</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Create New Plan</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_plan.php')); ?>" class="plan-form">
                 <?php echo csrf_input(); ?>
                 <input type="hidden" name="plan_id" value="0">
@@ -84,7 +84,7 @@ $contentRenderer = function (): void {
     <?php foreach ($rows as $row): ?>
     <div class="modal-backdrop" id="plan-edit-<?php echo (int) $row['id']; ?>">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Edit Plan: <?php echo e($row['plan_name']); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Edit Plan: <?php echo e($row['plan_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_plan.php')); ?>" class="plan-form">
                 <?php echo csrf_input(); ?>
                 <input type="hidden" name="plan_id" value="<?php echo (int) $row['id']; ?>">

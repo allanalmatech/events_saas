@@ -87,7 +87,7 @@ $contentRenderer = function (): void {
 
     <section class="card">
         <div class="toolbar">
-            <h3 style="margin:0;">Recent Receipts</h3>
+            <h2 style="margin:0;">Recent Receipts</h2>
             <button class="btn btn-primary" type="button" data-modal-open="add-receipt-modal">+ Receipt</button>
         </div>
         <div class="receipts-table-wrap">
@@ -112,7 +112,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-receipt-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Generate Receipt</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Generate Receipt</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/generate_receipt.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Invoice</label><select name="invoice_id"><?php foreach ($invoices as $invoice): ?><option value="<?php echo (int) $invoice['id']; ?>"><?php echo e($invoice['invoice_no']); ?> (Bal: <?php echo number_format((float) $invoice['balance_amount'], 2); ?>)</option><?php endforeach; ?></select></div>

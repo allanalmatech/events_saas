@@ -2,7 +2,8 @@
 require_once __DIR__ . '/_bootstrap.php';
 
 action_require_post();
-require_auth();
+require_tenant_user();
+require_permission('tickets.create');
 
 $tenantId = current_tenant_id();
 $category = post_str('category', 'general');
@@ -15,13 +16,12 @@ if ($subject === '' || $message === '') {
     action_redirect_back('modules/tickets/index.php');
 }
 
-if (!$tenantId && auth_role() !== 'director') {
-    flash('error', 'Tenant context is required to open ticket.');
-    action_redirect_back('modules/tickets/index.php');
+if (!in_array($priority, ['low', 'medium', 'high', 'urgent'], true)) {
+    $priority = 'medium';
 }
 
 $openedBy = (int) auth_user()['id'];
-$tenant = $tenantId ? (int) $tenantId : 0;
+$tenant = (int) $tenantId;
 $mysqli = db();
 $stmt = $mysqli->prepare('INSERT INTO support_tickets (tenant_id, opened_by_user_id, category, priority, subject, message, ticket_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, "open", NOW(), NOW())');
 $stmt->bind_param('iissss', $tenant, $openedBy, $category, $priority, $subject, $message);

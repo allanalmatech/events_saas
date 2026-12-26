@@ -42,7 +42,7 @@ $contentRenderer = function (): void {
             </div>
 
             <article class="card settings-panel" data-settings-panel="platform-core">
-                <h3 style="margin-top:0;">Platform Settings</h3>
+                <h2 style="margin-top:0;">Platform Settings</h2>
                 <form method="post" action="<?php echo e(app_url('actions/update_platform_settings.php')); ?>" enctype="multipart/form-data">
                     <?php echo csrf_input(); ?>
                     <div class="field"><label>SaaS Name</label><input name="saas_name" value="<?php echo e($platform['saas_name']); ?>" required></div>
@@ -58,7 +58,7 @@ $contentRenderer = function (): void {
             </article>
 
             <article class="card settings-panel" data-settings-panel="platform-login">
-                <h3 style="margin-top:0;">Login Screen</h3>
+                <h2 style="margin-top:0;">Login Screen</h2>
                 <form method="post" action="<?php echo e(app_url('actions/update_platform_settings.php')); ?>" enctype="multipart/form-data">
                     <?php echo csrf_input(); ?>
                     <div class="field"><label>Login Heading</label><input name="login_heading" value="<?php echo e($platform['login_heading']); ?>"></div>
@@ -187,7 +187,7 @@ $contentRenderer = function (): void {
         </div>
 
         <article class="card settings-panel" data-settings-panel="theme">
-            <h3 style="margin-top:0;">Theme</h3>
+            <h2 style="margin-top:0;">Theme</h2>
             <form method="post" action="<?php echo e(app_url('actions/change_theme.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Theme</label><select name="theme_key"><?php foreach ($themes as $theme): ?><option value="<?php echo e($theme['theme_key']); ?>" <?php echo (($userThemeSettings['active_theme_key'] ?? 'brown_default') === $theme['theme_key']) ? 'selected' : ''; ?>><?php echo e($theme['theme_name']); ?></option><?php endforeach; ?></select></div>
@@ -198,7 +198,7 @@ $contentRenderer = function (): void {
 
         <?php if ($isSuperAdmin): ?>
         <article class="card settings-panel" data-settings-panel="branding">
-            <h3 style="margin-top:0;">Business Branding</h3>
+            <h2 style="margin-top:0;">Business Branding</h2>
             <form method="post" action="<?php echo e(app_url('actions/update_tenant_branding.php')); ?>" enctype="multipart/form-data">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Business Name</label><input name="business_name" value="<?php echo e($tenantProfile['business_name'] ?? ''); ?>" required></div>
@@ -216,7 +216,7 @@ $contentRenderer = function (): void {
         </article>
 
         <article class="card settings-panel" data-settings-panel="documents">
-            <h3 style="margin-top:0;">Business Document Settings</h3>
+            <h2 style="margin-top:0;">Business Document Settings</h2>
             <form method="post" action="<?php echo e(app_url('actions/update_settings.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Invoice Footer</label><textarea name="invoice_footer"><?php echo e($settings['invoice_footer'] ?? ''); ?></textarea></div>

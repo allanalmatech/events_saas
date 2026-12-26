@@ -13,13 +13,9 @@ $contentRenderer = function (): void {
     $rows = [];
 
     if ($mysqli = db_try()) {
-        $all = $mysqli->prepare('SELECT id, business_name FROM tenants WHERE id <> ? ORDER BY business_name');
-        $all->bind_param('i', $tenantId);
-        $all->execute();
-        $tenants = $all->get_result()->fetch_all(MYSQLI_ASSOC);
-        $all->close();
+        $tenants = contactable_tenants($tenantId);
 
-        $msg = $mysqli->prepare('SELECT tm.subject, tm.message, tm.created_at, t.business_name AS from_business FROM tenant_messages tm INNER JOIN tenants t ON t.id = tm.from_tenant_id WHERE tm.to_tenant_id = ? ORDER BY tm.id DESC LIMIT 30');
+        $msg = $mysqli->prepare('SELECT tm.subject, tm.message, tm.created_at, COALESCE(NULLIF(mp.public_name, ""), t.business_name) AS from_business FROM tenant_messages tm INNER JOIN tenants t ON t.id = tm.from_tenant_id LEFT JOIN marketplace_profiles mp ON mp.tenant_id = t.id WHERE tm.to_tenant_id = ? ORDER BY tm.id DESC LIMIT 30');
         $msg->bind_param('i', $tenantId);
         $msg->execute();
         $rows = $msg->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -34,13 +30,14 @@ $contentRenderer = function (): void {
     <section class="grid cols-2">
         <article class="card">
             <div class="toolbar">
-                <h3 style="margin:0;">Send Tenant Message</h3>
+                <h2 style="margin:0;">Send Tenant Message</h2>
                 <button class="btn btn-primary" type="button" id="compose-toggle"><i class="fa-solid fa-pen-to-square"></i> Compose</button>
             </div>
             <div id="compose-panel" class="compose-panel">
                 <form method="post" action="<?php echo e(app_url('actions/send_message.php')); ?>">
                     <?php echo csrf_input(); ?>
-                    <div class="field"><label>To Tenant</label><select name="to_tenant_id"><?php foreach ($tenants as $tenant): ?><option value="<?php echo (int) $tenant['id']; ?>"><?php echo e($tenant['business_name']); ?></option><?php endforeach; ?></select></div>
+                    <?php if (!$tenants): ?><p class="muted">No businesses are open to messages yet. They appear here once they make their marketplace profile public.</p><?php endif; ?>
+                    <div class="field"><label>To business</label><select name="to_tenant_id"><?php foreach ($tenants as $tenant): ?><option value="<?php echo (int) $tenant['id']; ?>"><?php echo e($tenant['business_name']); ?></option><?php endforeach; ?></select></div>
                     <div class="field"><label>Subject</label><input name="subject"></div>
                     <div class="field"><label>Message</label><textarea name="message" required></textarea></div>
                     <button class="btn btn-primary" type="submit">Send</button>
@@ -48,7 +45,7 @@ $contentRenderer = function (): void {
             </div>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">Incoming Messages</h3>
+            <h2 style="margin-top:0;">Incoming Messages</h2>
             <table class="table">
                 <thead><tr><th>From</th><th>Subject</th><th>Message</th><th>Date</th></tr></thead>
                 <tbody>

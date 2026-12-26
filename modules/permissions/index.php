@@ -30,7 +30,7 @@ $contentRenderer = function (): void {
     }
     ?>
     <section class="card" style="margin-bottom:14px;">
-        <h3 style="margin-top:0;">Assign Role Permissions</h3>
+        <h2 style="margin-top:0;">Assign Role Permissions</h2>
         <form method="post" action="<?php echo e(app_url('actions/assign_permissions.php')); ?>">
             <?php echo csrf_input(); ?>
             <div class="field"><label>Role</label><select name="role_id"><?php foreach ($roles as $role): ?><option value="<?php echo (int) $role['id']; ?>"><?php echo e($role['role_name']); ?></option><?php endforeach; ?></select></div>
@@ -49,7 +49,7 @@ $contentRenderer = function (): void {
     </section>
 
     <section class="card">
-        <h3 style="margin-top:0;">User Permission Override (Optional)</h3>
+        <h2 style="margin-top:0;">User Permission Override (Optional)</h2>
         <form method="post" action="<?php echo e(app_url('actions/save_user_override.php')); ?>" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;">
             <?php echo csrf_input(); ?>
             <div class="field"><label>User</label><select name="user_id"><?php foreach ($users as $user): ?><option value="<?php echo (int) $user['id']; ?>"><?php echo e($user['full_name']); ?></option><?php endforeach; ?></select></div>

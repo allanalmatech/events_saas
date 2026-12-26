@@ -19,6 +19,14 @@ Options -Indexes -MultiViews
     RewriteCond %{HTTP_USER_AGENT} (ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|seznambot|sogou|yandex(bot)?|bingbot|baiduspider|facebookexternalhit|facebot|slurp|crawler|spider|scrapy|python-requests|curl|wget|httpclient|go-http-client) [NC]
     RewriteRule ^ - [F,L]
 
+    # Code and tools are included by pages, never opened directly
+    RewriteRule ^(includes|migrations|templates|tests|tools|screens|\.git)(/|$) - [F,L,NC]
+    RewriteRule \.(md|sql|lock)$ - [F,L,NC]
+    RewriteRule ^prompt\.txt$ - [F,L,NC]
+
+    # Uploaded files are only ever images, so nothing in storage may run as code
+    RewriteRule ^storage/.*\.(php[0-9]?|phtml|phar|cgi|pl|py|sh|json)$ - [F,L,NC]
+
     # If already installed, do not allow setup page
     RewriteCond %{REQUEST_URI} setup\.php$ [NC]
     RewriteCond storage/install.lock -f [OR]

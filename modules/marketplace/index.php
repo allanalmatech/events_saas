@@ -121,7 +121,7 @@ $contentRenderer = function (): void {
                 </div>
             <?php endif; ?>
 
-            <h4 class="post-title"><?php echo e((string) ($row['title'] ?? 'Untitled')); ?></h4>
+            <h3 class="post-title"><?php echo e((string) ($row['title'] ?? 'Untitled')); ?></h3>
             <div class="post-description"><?php echo nl2br(e((string) ($row['description'] ?? ''))); ?></div>
             <div class="post-sub muted">Availability: <?php echo e((string) ($row['availability_status'] ?? '')); ?><?php if ($isOwnListing): ?> · Your Ad<?php endif; ?></div>
 
@@ -178,7 +178,7 @@ $contentRenderer = function (): void {
         .market-toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; align-items:center; justify-content:space-between; }
         .market-kpi { display:flex; flex-wrap:wrap; gap:8px; }
         .market-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-        .market-tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+        .market-tab-btn.active { background:var(--primary); color:var(--on-primary); border-color:var(--primary); }
         .market-tab-panel { display:none; }
         .market-tab-panel.active { display:block; }
 
@@ -230,7 +230,7 @@ $contentRenderer = function (): void {
     <section class="card" style="margin-bottom:12px;">
         <div class="market-toolbar">
             <div>
-                <h3 style="margin:0 0 4px 0;">Marketplace Feed</h3>
+                <h2 style="margin:0 0 4px 0;">Marketplace Feed</h2>
                 <div class="muted">Clean social feed with quick reactions, lazy comments, and sharing.</div>
             </div>
             <div class="market-kpi">
@@ -275,7 +275,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="market-profile-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Marketplace Profile</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Marketplace Profile</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_marketplace_profile.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Public Name</label><input name="public_name" value="<?php echo e($profile['public_name'] ?? ''); ?>" required></div>
@@ -291,7 +291,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="publish-ad-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Publish Ad</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Publish Ad</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_marketplace_listing.php')); ?>" enctype="multipart/form-data">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Title</label><input name="title" required></div>
@@ -311,7 +311,7 @@ $contentRenderer = function (): void {
         ?>
         <div class="modal-backdrop" id="view-ad-<?php echo (int) $listingId; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;"><?php echo e((string) ($row['title'] ?? '')); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;"><?php echo e((string) ($row['title'] ?? '')); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <div class="field"><label>Provider</label><div><?php echo e((string) ($row['provider_name'] ?? '')); ?></div></div>
                 <div class="field"><label>Type</label><div><?php echo e((string) ($row['listing_type'] ?? '')); ?></div></div>
                 <div class="field"><label>Availability</label><div><?php echo e((string) ($row['availability_status'] ?? '')); ?></div></div>
@@ -331,7 +331,7 @@ $contentRenderer = function (): void {
 
         <div class="modal-backdrop" id="share-ad-<?php echo (int) $listingId; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;">Share This Ad</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;">Share This Ad</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <div class="field"><label>Message Template</label><textarea id="share-template-<?php echo (int) $listingId; ?>">Hey! Did you know [company] offers [service or item] at [price]? Contact them today at [phone number].</textarea></div>
                 <div class="field"><label>Company</label><input id="share-company-<?php echo (int) $listingId; ?>" value="<?php echo e((string) ($row['provider_name'] ?? '')); ?>"></div>
                 <div class="field"><label>Service or Item</label><input id="share-service-<?php echo (int) $listingId; ?>" value="<?php echo e((string) ($row['title'] ?? '')); ?>"></div>
@@ -349,7 +349,7 @@ $contentRenderer = function (): void {
         <?php if ($providerPhoneWa !== '' && (int) ($row['tenant_id'] ?? 0) !== $tenantId): ?>
             <div class="modal-backdrop" id="dm-ad-<?php echo (int) $listingId; ?>">
                 <div class="card modal-card">
-                    <div class="modal-header"><h3 style="margin:0;">WhatsApp DM for Order</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                    <div class="modal-header"><h2 style="margin:0;">WhatsApp DM for Order</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                     <form class="wa-form" data-phone="<?php echo e($providerPhoneWa); ?>" data-provider="<?php echo e((string) ($row['provider_name'] ?? '')); ?>" data-title="<?php echo e((string) ($row['title'] ?? '')); ?>">
                         <div class="field"><label>Order Reference</label><input name="order_ref" required placeholder="e.g. ORD-1024"></div>
                         <div class="field"><label>Message</label><textarea name="dm_message" required placeholder="Hello, I want to order this listing."></textarea></div>

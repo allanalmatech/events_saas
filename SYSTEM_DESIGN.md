@@ -86,4 +86,8 @@ After the bookkeeping update (migration 010), give staff roles the new `books.*`
 - `quantity_total` = in store + hired out + damaged + lost. Adding an item to a booking only reserves it. `set_booking_status()` moves stock when the booking goes out, and `process_return.php` brings it back.
 - Run `DB_USER=... DB_PASS=... php tests/bookkeeping.php` after changing money or stock code. It shares `tests/harness.php` with the isolation test.
 
+## Running in Docker
+
+`docker compose up -d --build` starts the app and its own MariaDB. Put `APP_URL`, `DB_PASS`, `EVENTSAAS_CRON_TOKEN` and optionally `APP_PORT` in `.env`, which is never committed. The app listens on 127.0.0.1 only, so a reverse proxy with HTTPS goes in front. Database updates run at each start. Create the first Director with `docker compose exec app php tools/create_director.php <email> "<name>"`. Uploads and the database live in the `storage` and `database` volumes: back up both.
+
 Photos on the landing and sign-in pages are from Pexels (free licence): 9703892, 29655731, 30562607.

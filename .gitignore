@@ -1,5 +1,6 @@
 # Local environment configuration
 includes/config.php
+.env
 .htaccess
 
 # Uploaded/generated image assets

@@ -1,0 +1,13 @@
+.git
+tests
+prompt.txt
+toDo.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+.env
+includes/config.php
+storage/install.lock
+storage/director_profile_settings.json
+storage/profile_images
+storage/tenant_logos

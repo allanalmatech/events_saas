@@ -25,6 +25,9 @@ $webPort = (int) (getenv('TEST_PORT') ?: random_int(20000, 40000));
 $base = 'http://127.0.0.1:' . $webPort;
 $mailFile = $work . '-mail.txt';
 
+// The same clock as the app, or "today" differs around midnight.
+date_default_timezone_set('Africa/Nairobi');
+
 const PASSWORD = 'correct-horse-9';
 const SECRET = 'ZZBETA';
 

@@ -7,101 +7,60 @@ $email = post_str('email');
 $password = (string) ($_POST['password'] ?? '');
 
 if ($email === '' || $password === '') {
-    flash('error', 'Email and password are required.');
+    flash('error', 'Enter your email and password.');
     redirect('login.php');
 }
 
-$roleType = 'tenant_user';
-$ok = false;
+flash('login_email', $email);
 
-$mysqli = db();
-$directorExists = false;
-$tenantUserExists = false;
-
-$directorLookup = $mysqli->prepare('SELECT id FROM director_users WHERE email = ? LIMIT 1');
-if ($directorLookup) {
-    $directorLookup->bind_param('s', $email);
-    $directorLookup->execute();
-    $directorExists = (bool) $directorLookup->get_result()->fetch_assoc();
-    $directorLookup->close();
-}
-
-$tenantLookup = $mysqli->prepare('SELECT id FROM tenant_users WHERE email = ? LIMIT 1');
-if ($tenantLookup) {
-    $tenantLookup->bind_param('s', $email);
-    $tenantLookup->execute();
-    $tenantUserExists = (bool) $tenantLookup->get_result()->fetch_assoc();
-    $tenantLookup->close();
-}
-
-if ($directorExists) {
-    $roleType = 'director';
-    $ok = auth_login_director($email, $password);
-} elseif ($tenantUserExists) {
-    $roleType = 'tenant_user';
-    $ok = auth_login_tenant_user($email, $password);
-} else {
-    $ok = false;
-}
-
-if (!$ok) {
-    if ($roleType === 'tenant_user') {
-        $stmt = db()->prepare('SELECT u.account_status, t.account_status AS tenant_status FROM tenant_users u INNER JOIN tenants t ON t.id = u.tenant_id WHERE u.email = ? LIMIT 1');
-        if ($stmt) {
-            $stmt->bind_param('s', $email);
-            $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-
-            if ($row) {
-                if ($row['tenant_status'] === 'pending') {
-                    flash('error', 'Tenant account is pending Director approval.');
-                    redirect('login.php');
-                }
-                if ($row['tenant_status'] === 'rejected') {
-                    flash('error', 'Tenant account was rejected. Contact platform support.');
-                    redirect('login.php');
-                }
-                if (in_array($row['tenant_status'], ['suspended', 'locked'], true)) {
-                    flash('error', 'Tenant account is restricted (' . $row['tenant_status'] . '). Clear billing or contact support.');
-                    redirect('login.php');
-                }
-                if (!in_array($row['account_status'], ['active'], true)) {
-                    flash('error', 'User account is not active. Ask your super admin to activate it.');
-                    redirect('login.php');
-                }
-            }
-        }
-
-        $tenantStmt = db()->prepare('SELECT id, business_name FROM tenants WHERE email = ? LIMIT 1');
-        if ($tenantStmt) {
-            $tenantStmt->bind_param('s', $email);
-            $tenantStmt->execute();
-            $tenant = $tenantStmt->get_result()->fetch_assoc();
-            $tenantStmt->close();
-
-            if ($tenant) {
-                flash('error', 'That email belongs to the tenant business profile, not a login user. Use the owner/staff email created under this tenant.');
-                redirect('login.php');
-            }
-        }
-    } elseif ($roleType === 'director') {
-        $directorStatusStmt = db()->prepare('SELECT status FROM director_users WHERE email = ? LIMIT 1');
-        if ($directorStatusStmt) {
-            $directorStatusStmt->bind_param('s', $email);
-            $directorStatusStmt->execute();
-            $directorRow = $directorStatusStmt->get_result()->fetch_assoc();
-            $directorStatusStmt->close();
-            if ($directorRow && ($directorRow['status'] ?? '') !== 'active') {
-                flash('error', 'Director account is not active.');
-                redirect('login.php');
-            }
-        }
-    }
-
-    flash('error', 'Invalid credentials. Confirm email and password.');
+if (auth_too_many_attempts('login', $email)) {
+    flash('error', 'Too many sign-in attempts. Wait 15 minutes, or reset your password.');
     redirect('login.php');
 }
 
-audit_log('auth', 'login', null, null, null, ['role_type' => $roleType]);
+$accounts = auth_accounts_by_email($email);
+if (!$accounts) {
+    // Spend the same time as a real check, so response time does not reveal who has an account.
+    password_verify($password, '$2y$10$yizyYRcN1igIPiOnH6Ui3.ctz7xvqRoA9jf.S76jx2wGm/Dcpk7BG');
+}
+$matches = array_values(array_filter($accounts, function (array $account) use ($password): bool {
+    return password_verify($password, $account['password_hash']);
+}));
+
+if (!$matches) {
+    auth_record_attempt('login', $email);
+    flash('error', 'That email and password do not match. Check both and try again.');
+    redirect('login.php');
+}
+
+auth_clear_attempts('login', $email);
+
+$open = array_values(array_filter($matches, function (array $account): bool {
+    return auth_block_reason($account['account_status'], $account['tenant_status']) === null;
+}));
+
+if (!$open) {
+    flash('error', (string) auth_block_reason($matches[0]['account_status'], $matches[0]['tenant_status']));
+    redirect('login.php');
+}
+
+flash('login_email');
+
+if (count($open) > 1) {
+    session_regenerate_id(true);
+    $_SESSION['login_choices'] = [
+        'expires' => time() + 600,
+        'accounts' => array_map(function (array $account): array {
+            return ['type' => $account['type'], 'id' => $account['id'], 'workspace' => $account['workspace']];
+        }, $open),
+    ];
+    redirect('choose_workspace.php');
+}
+
+if (!auth_start_session($open[0]['type'], $open[0]['id'])) {
+    flash('error', 'You could not be signed in. Try again.');
+    redirect('login.php');
+}
+
+audit_log('auth', 'login', null, null, null, ['role_type' => $open[0]['type']]);
 redirect('dashboard.php');

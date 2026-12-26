@@ -52,3 +52,28 @@
 - Theme direction follows the provided brown glass style.
 - Default design tokens align to the supplied screens: earthy browns, glass surfaces, rounded corners, soft glow gradients.
 - Installer UI follows this baseline for visual consistency while remaining lightweight for shared hosting.
+
+## 8) Tenant Isolation
+
+Three layers, so one missed check does not expose another business:
+
+- Session: `auth_refresh()` re-reads the account on every request, so tenant id, role and status always come from the database.
+- Actions: every record id sent by a browser goes through `require_tenant_record()` or a query filtered by `tenant_id`.
+- Database: `includes/tenant_links.php` lists each child-to-parent link. Composite foreign keys on `(tenant_id, parent_id)` reject a row that points at another tenant's record. Add new tenant tables to that list, with a new migration that calls `apply_tenant_links()`.
+
+Run `DB_USER=... DB_PASS=... php tests/tenant_isolation.php` after changing an action or a query. It uses its own temporary database.
+
+## 9) Entry Point and Accessibility
+
+- `index.php` is the landing page for visitors and forwards signed-in people to the dashboard. `login.php` serves directors, owners and staff. An email used in several businesses gets a choice after the password is checked.
+- Accessibility options (text size, contrast, motion, font, link underlines) live in `assets/js/accessibility.js` and `assets/css/base.css` and are stored on the device.
+- Pop-up forms use `.modal-backdrop` and `.modal-card`. `assets/js/app.js` gives them focus handling, so new ones need no extra code.
+
+## 10) Updating an Installed Copy
+
+1. Back up the database.
+2. Deploy the files, sign in as Director and choose "Update the database" on the dashboard, or run `php tools/migrate.php`.
+3. Set the `EVENTSAAS_CRON_TOKEN` environment variable. The scheduled subscription endpoints refuse to run without it.
+4. Password reset emails use PHP `mail()`. Without working email, run `php tools/create_reset_link.php <email>` on the server.
+
+Photos on the landing and sign-in pages are from Pexels (free licence): 9703892, 29655731, 30562607.

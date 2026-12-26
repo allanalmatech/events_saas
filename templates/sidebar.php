@@ -35,31 +35,32 @@ if (!function_exists('sidebar_link')) {
     function sidebar_link(string $href, string $label, string $activeClass = '', string $iconClass = 'fa-circle', string $extraClass = ''): void
     {
         $cls = trim($activeClass . ' ' . $extraClass);
-        echo '<a class="' . e($cls) . '" href="' . e($href) . '" title="' . e($label) . '">';
-        echo '<span class="icon"><i class="fa-solid ' . e($iconClass) . '"></i></span>';
+        $current = $activeClass !== '' ? ' aria-current="page"' : '';
+        echo '<a class="' . e($cls) . '" href="' . e($href) . '" title="' . e($label) . '"' . $current . '>';
+        echo '<span class="icon" aria-hidden="true"><i class="fa-solid ' . e($iconClass) . '"></i></span>';
         echo '<span class="label">' . e($label) . '</span>';
         echo '</a>';
     }
 }
 ?>
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
     <div class="brand">
-        <?php if ($logoUrl !== ''): ?><img src="<?php echo e($logoUrl); ?>" alt="Business logo" class="brand-logo"><?php endif; ?>
+        <?php if ($logoUrl !== ''): ?><img src="<?php echo e($logoUrl); ?>" alt="" class="brand-logo"><?php endif; ?>
         <span class="brand-full"><?php echo e($brandName); ?></span>
         <span class="brand-short"><?php echo e($brandShort); ?></span>
     </div>
     <div class="badge"><?php echo $isDirector ? 'Director' : 'Tenant'; ?> Portal</div>
 
-    <nav class="menu">
+    <nav class="menu" aria-label="Main">
         <?php sidebar_link(app_url('dashboard.php'), 'Dashboard', active_nav('/dashboard'), 'fa-gauge-high'); ?>
 
         <?php if ($isDirector): ?>
             <?php $govOpen = is_any_active(['/modules/tenants/', '/modules/plans/', '/modules/subscriptions/', '/modules/billing/']); ?>
             <div class="menu-group <?php echo $govOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="Governance">
-                    <span class="icon"><i class="fa-solid fa-building-shield"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $govOpen ? 'true' : 'false'; ?>" title="Governance">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-building-shield"></i></span>
                     <span class="label">Governance</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/tenants/index.php'), 'Tenants', active_nav('/modules/tenants/'), 'fa-building', 'submenu-link'); ?>
@@ -71,10 +72,10 @@ if (!function_exists('sidebar_link')) {
 
             <?php $supOpen = is_any_active(['/modules/tickets/', '/modules/reports/']); ?>
             <div class="menu-group <?php echo $supOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="Support & Analytics">
-                    <span class="icon"><i class="fa-solid fa-headset"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $supOpen ? 'true' : 'false'; ?>" title="Support & Analytics">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-headset"></i></span>
                     <span class="label">Support & Analytics</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/tickets/index.php'), 'Support Tickets', active_nav('/modules/tickets/'), 'fa-life-ring', 'submenu-link'); ?>
@@ -84,10 +85,10 @@ if (!function_exists('sidebar_link')) {
         <?php else: ?>
             <?php $peopleOpen = is_any_active(['/modules/users/', '/modules/roles/', '/modules/customers/']); ?>
             <div class="menu-group <?php echo $peopleOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="People">
-                    <span class="icon"><i class="fa-solid fa-users"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $peopleOpen ? 'true' : 'false'; ?>" title="People">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
                     <span class="label">People</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/users/index.php'), 'Users', active_nav('/modules/users/'), 'fa-user-group', 'submenu-link'); ?>
@@ -98,10 +99,10 @@ if (!function_exists('sidebar_link')) {
 
             <?php $opsOpen = is_any_active(['/modules/items/', '/modules/services/', '/modules/bookings/', '/modules/returns/', '/modules/workers/', '/modules/calendar/']); ?>
             <div class="menu-group <?php echo $opsOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="Operations">
-                    <span class="icon"><i class="fa-solid fa-briefcase"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $opsOpen ? 'true' : 'false'; ?>" title="Operations">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span>
                     <span class="label">Operations</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/items/index.php'), 'Inventory', active_nav('/modules/items/'), 'fa-boxes-stacked', 'submenu-link'); ?>
@@ -115,10 +116,10 @@ if (!function_exists('sidebar_link')) {
 
             <?php $finOpen = is_any_active(['/modules/invoices/', '/modules/receipts/', '/modules/payments/']); ?>
             <div class="menu-group <?php echo $finOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="Finance">
-                    <span class="icon"><i class="fa-solid fa-money-bill-wave"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $finOpen ? 'true' : 'false'; ?>" title="Finance">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-money-bill-wave"></i></span>
                     <span class="label">Finance</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/invoices/index.php'), 'Invoices', active_nav('/modules/invoices/'), 'fa-file-invoice-dollar', 'submenu-link'); ?>
@@ -129,10 +130,10 @@ if (!function_exists('sidebar_link')) {
 
             <?php $commOpen = is_any_active(['/modules/marketplace/', '/modules/messages/', '/modules/broadcasts/']); ?>
             <div class="menu-group <?php echo $commOpen ? 'open' : ''; ?>">
-                <button class="menu-group-toggle" type="button" data-submenu-toggle title="Community">
-                    <span class="icon"><i class="fa-solid fa-globe"></i></span>
+                <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $commOpen ? 'true' : 'false'; ?>" title="Community">
+                    <span class="icon" aria-hidden="true"><i class="fa-solid fa-globe"></i></span>
                     <span class="label">Community</span>
-                    <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                    <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/marketplace/index.php'), 'Marketplace', active_nav('/modules/marketplace/'), 'fa-store', 'submenu-link'); ?>
@@ -146,10 +147,10 @@ if (!function_exists('sidebar_link')) {
 
         <?php $sysOpen = is_any_active(['/modules/settings/', '/modules/audit_logs/']); ?>
         <div class="menu-group <?php echo $sysOpen ? 'open' : ''; ?>">
-            <button class="menu-group-toggle" type="button" data-submenu-toggle title="System">
-                <span class="icon"><i class="fa-solid fa-gear"></i></span>
+            <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $sysOpen ? 'true' : 'false'; ?>" title="System">
+                <span class="icon" aria-hidden="true"><i class="fa-solid fa-gear"></i></span>
                 <span class="label">System</span>
-                <span class="caret"><i class="fa-solid fa-chevron-right"></i></span>
+                <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
             <div class="submenu">
                 <?php sidebar_link(app_url('modules/settings/index.php'), 'Settings', active_nav('/modules/settings/'), 'fa-sliders', 'submenu-link'); ?>

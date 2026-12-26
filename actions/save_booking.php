@@ -23,6 +23,8 @@ if ($customerId <= 0 || $eventDate === '') {
     action_redirect_back('modules/bookings/index.php');
 }
 
+require_tenant_record('customers', $customerId, 'customer', 'modules/bookings/index.php');
+
 if (strtotime($eventDate) < strtotime(date('Y-m-d'))) {
     flash('error', 'Backdated bookings are not allowed.');
     action_redirect_back('modules/bookings/index.php');

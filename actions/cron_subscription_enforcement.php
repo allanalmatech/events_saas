@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../includes/functions.php';
 
 $token = get_str('token', '');
-$expected = getenv('EVENTSAAS_CRON_TOKEN') ?: 'change-me';
-if ($token === '' || !hash_equals($expected, $token)) {
+$expected = (string) (getenv('EVENTSAAS_CRON_TOKEN') ?: '');
+if ($expected === '' || $token === '' || !hash_equals($expected, $token)) {
     http_response_code(403);
     exit('Forbidden');
 }

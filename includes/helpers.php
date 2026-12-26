@@ -1,9 +1,25 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
+function start_secure_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE || PHP_SAPI === 'cli') {
+        return;
+    }
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => stripos(APP_URL, 'https://') === 0,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
+
+start_secure_session();
 
 function e($value): string
 {
@@ -22,6 +38,26 @@ function redirect(string $path): void
     exit;
 }
 
+/** Versioned by file time, so browsers pick up a new release straight away. */
+function asset_url(string $path): string
+{
+    return app_url($path) . '?v=' . (int) @filemtime(__DIR__ . '/../' . $path);
+}
+
+/** Uploaded images are stored either as a path in this app or as a full address. */
+function media_url(string $path): string
+{
+    return preg_match('/^https?:\/\//i', $path) ? $path : app_url($path);
+}
+
+/** Ends the request with a readable page instead of bare text. */
+function stop_with_page(int $status, string $errorTitle, string $errorMessage): void
+{
+    http_response_code($status);
+    include __DIR__ . '/../templates/error_page.php';
+    exit;
+}
+
 function is_post(): bool
 {
     return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
@@ -29,8 +65,7 @@ function is_post(): bool
 
 function method_not_allowed(): void
 {
-    http_response_code(405);
-    exit('Method Not Allowed');
+    stop_with_page(405, 'This page cannot be opened directly', 'Use the buttons inside the app instead.');
 }
 
 function csrf_token(): string
@@ -50,8 +85,7 @@ function verify_csrf_or_fail(): void
 {
     $token = $_POST['_csrf'] ?? '';
     if (!is_string($token) || $token === '' || !hash_equals(csrf_token(), $token)) {
-        http_response_code(419);
-        exit('Invalid CSRF token.');
+        stop_with_page(419, 'This page was open too long', 'Nothing was saved. Go back, refresh the page and try again.');
     }
 }
 

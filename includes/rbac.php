@@ -107,7 +107,6 @@ function can(string $permissionKey): bool
 function require_permission(string $permissionKey): void
 {
     if (!can($permissionKey)) {
-        http_response_code(403);
-        exit('Permission denied: ' . $permissionKey);
+        stop_with_page(403, 'You do not have access to this', 'Ask your business owner to give you the permission "' . $permissionKey . '".');
     }
 }

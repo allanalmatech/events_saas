@@ -18,6 +18,8 @@ if ($bookingId <= 0 || $itemName === '' || $provider === '') {
     action_redirect_back('modules/bookings/index.php');
 }
 
+require_tenant_record('bookings', $bookingId, 'booking', 'modules/bookings/index.php');
+
 $stmt = db()->prepare('INSERT INTO outsourced_items (tenant_id, booking_id, item_name, provider_name, provider_phone, source_cost, quantity, return_to_owner_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, "pending", NOW())');
 $stmt->bind_param('iisssdi', $tenantId, $bookingId, $itemName, $provider, $providerPhone, $sourceCost, $quantity);
 $stmt->execute();

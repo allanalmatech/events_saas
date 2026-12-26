@@ -46,7 +46,7 @@ if (!$canAccess || !$isActive) {
     exit;
 }
 
-$stmt = $mysqli->prepare('SELECT mc.id, mc.user_id, mc.comment_text, mc.created_at, TIMESTAMPDIFF(SECOND, mc.created_at, NOW()) AS age_seconds, u.full_name FROM marketplace_listing_comments mc INNER JOIN tenant_users u ON u.id = mc.user_id WHERE mc.listing_id = ? ORDER BY mc.created_at DESC LIMIT 40');
+$stmt = $mysqli->prepare('SELECT mc.id, mc.user_id, mc.tenant_id, mc.comment_text, mc.created_at, TIMESTAMPDIFF(SECOND, mc.created_at, NOW()) AS age_seconds, u.full_name, COALESCE(NULLIF(mp.public_name, ""), t.business_name) AS business_name FROM marketplace_listing_comments mc INNER JOIN tenant_users u ON u.id = mc.user_id INNER JOIN tenants t ON t.id = mc.tenant_id LEFT JOIN marketplace_profiles mp ON mp.tenant_id = mc.tenant_id WHERE mc.listing_id = ? ORDER BY mc.created_at DESC LIMIT 40');
 $stmt->bind_param('i', $listingId);
 $stmt->execute();
 $res = $stmt->get_result();
@@ -57,7 +57,8 @@ while ($res && ($row = $res->fetch_assoc())) {
     $isMine = $commentUserId === $userId;
     $comments[] = [
         'id' => (int) ($row['id'] ?? 0),
-        'user_name' => (string) ($row['full_name'] ?? ''),
+        // Staff names stay inside their own business.
+        'user_name' => (string) ((int) $row['tenant_id'] === $tenantId ? $row['full_name'] : $row['business_name']),
         'comment_text' => (string) ($row['comment_text'] ?? ''),
         'created_at' => (string) ($row['created_at'] ?? ''),
         'can_edit' => $isMine && ((int) ($row['age_seconds'] ?? 999999) <= 120),

@@ -50,7 +50,7 @@ $contentRenderer = function (): void {
             ];
         }
 
-        $userSql = 'SELECT u.id, u.full_name, u.email, u.phone, u.account_status, u.is_super_admin, u.role_id, r.role_name FROM tenant_users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.tenant_id = ?';
+        $userSql = 'SELECT u.id, u.full_name, u.email, u.phone, u.account_status, u.is_super_admin, u.role_id, r.role_name FROM tenant_users u LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id WHERE u.tenant_id = ?';
         $types = 'i';
         $params = [$tenantId];
         if ($q !== '') {
@@ -185,7 +185,7 @@ $contentRenderer = function (): void {
                 <tbody>
                 <?php foreach ($users as $user): ?>
                 <tr>
-                    <td class="select-col" data-label="Pick"><input type="radio" name="pick_user" class="user-picker" value="<?php echo (int) $user['id']; ?>" data-user-name="<?php echo e($user['full_name']); ?>"></td>
+                    <td class="select-col" data-label="Pick"><input type="radio" name="pick_user" class="user-picker" aria-label="Select <?php echo e($user['full_name']); ?>" value="<?php echo (int) $user['id']; ?>" data-user-name="<?php echo e($user['full_name']); ?>"></td>
                     <td data-label="Name"><?php echo e($user['full_name']); ?></td>
                     <td data-label="Email"><?php echo e($user['email']); ?></td>
                     <td data-label="Phone"><?php echo e($user['phone']); ?></td>
@@ -209,7 +209,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="assign-permissions-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Assign Permissions: <span id="selected-user-name">-</span></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Assign Permissions: <span id="selected-user-name">-</span></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/assign_user_permissions.php')); ?>" id="permission-assignment-form">
                 <?php echo csrf_input(); ?>
                 <input type="hidden" name="user_id" id="assign-user-id" value="0">
@@ -241,7 +241,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-user-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add User</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add User</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_user.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Full Name</label><input name="full_name" required></div>
@@ -272,7 +272,7 @@ $contentRenderer = function (): void {
         ?>
         <div class="modal-backdrop" id="edit-user-<?php echo (int) $user['id']; ?>">
             <div class="card modal-card">
-                <div class="modal-header"><h3 style="margin:0;">Edit User: <?php echo e($user['full_name']); ?></h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <div class="modal-header"><h2 style="margin:0;">Edit User: <?php echo e($user['full_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
                 <form method="post" action="<?php echo e(app_url('actions/update_user.php')); ?>">
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="user_id" value="<?php echo (int) $user['id']; ?>">
@@ -301,7 +301,7 @@ $contentRenderer = function (): void {
 
     <div class="modal-backdrop" id="add-role-modal">
         <div class="card modal-card">
-            <div class="modal-header"><h3 style="margin:0;">Add Role</h3><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <div class="modal-header"><h2 style="margin:0;">Add Role</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
             <form method="post" action="<?php echo e(app_url('actions/save_role.php')); ?>">
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Role Name</label><input name="role_name" placeholder="Custom role" required></div>

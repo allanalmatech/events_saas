@@ -13,10 +13,10 @@ $contentRenderer = function (): void {
 
     if ($mysqli = db_try()) {
         if ($isDirector) {
-            $q = $mysqli->query('SELECT b.id, b.booking_ref, b.event_date, b.status, b.event_location, b.event_type, c.full_name AS customer_name, t.business_name FROM bookings b INNER JOIN customers c ON c.id = b.customer_id INNER JOIN tenants t ON t.id = b.tenant_id ORDER BY b.event_date ASC LIMIT 3000');
+            $q = $mysqli->query('SELECT b.id, b.booking_ref, b.event_date, b.status, "" AS event_location, b.event_type, "" AS customer_name, t.business_name FROM bookings b INNER JOIN tenants t ON t.id = b.tenant_id ORDER BY b.event_date ASC LIMIT 3000');
             $events = $q ? $q->fetch_all(MYSQLI_ASSOC) : [];
         } elseif ($tenantId > 0) {
-            $stmt = $mysqli->prepare('SELECT b.id, b.booking_ref, b.event_date, b.status, b.event_location, b.event_type, c.full_name AS customer_name FROM bookings b INNER JOIN customers c ON c.id = b.customer_id WHERE b.tenant_id = ? ORDER BY b.event_date ASC LIMIT 3000');
+            $stmt = $mysqli->prepare('SELECT b.id, b.booking_ref, b.event_date, b.status, b.event_location, b.event_type, c.full_name AS customer_name FROM bookings b INNER JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id WHERE b.tenant_id = ? ORDER BY b.event_date ASC LIMIT 3000');
             $stmt->bind_param('i', $tenantId);
             $stmt->execute();
             $events = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -120,9 +120,9 @@ $contentRenderer = function (): void {
 
         <div class="calendar-toolbar">
             <div class="calendar-nav">
-                <button class="btn btn-ghost" type="button" id="cal-prev"><i class="fa-solid fa-chevron-left"></i></button>
+                <button class="btn btn-ghost" type="button" id="cal-prev" aria-label="Previous"><i class="fa-solid fa-chevron-left"></i></button>
                 <div class="calendar-title" id="cal-title">Calendar</div>
-                <button class="btn btn-ghost" type="button" id="cal-next"><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="btn btn-ghost" type="button" id="cal-next" aria-label="Next"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
             <div class="calendar-mode">
                 <button class="btn btn-ghost active" type="button" data-cal-mode="month">Month</button>
@@ -138,7 +138,7 @@ $contentRenderer = function (): void {
         <div id="calendar-tooltip" class="calendar-tooltip"></div>
 
         <div class="events-table-wrap">
-            <h3 style="margin-top:0;" id="day-events-title">Events</h3>
+            <h2 style="margin-top:0;" id="day-events-title">Events</h2>
             <table class="table events-table">
                 <thead>
                     <tr>

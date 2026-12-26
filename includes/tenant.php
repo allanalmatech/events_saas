@@ -23,6 +23,48 @@ function tenant_scope_sql(string $field = 'tenant_id'): string
     return $field . ' = ' . (int) $tenantId;
 }
 
+/** Whether a record in a tenant-owned table belongs to the tenant that is signed in. */
+function tenant_owns(string $table, int $id): bool
+{
+    $tables = ['bookings', 'booking_items', 'customers', 'invoices', 'item_categories', 'items', 'receipts', 'roles', 'services', 'support_tickets', 'tenant_users'];
+    if (!in_array($table, $tables, true)) {
+        throw new InvalidArgumentException('Not a tenant-owned table: ' . $table);
+    }
+
+    $tenantId = current_tenant_id();
+    if ($tenantId === null || $id <= 0) {
+        return false;
+    }
+
+    $stmt = db()->prepare('SELECT 1 FROM ' . $table . ' WHERE id = ? AND tenant_id = ? LIMIT 1');
+    $stmt->bind_param('ii', $id, $tenantId);
+    $stmt->execute();
+    $found = (bool) $stmt->get_result()->fetch_row();
+    $stmt->close();
+
+    return $found;
+}
+
+/**
+ * Businesses this tenant may message: those with a public marketplace profile,
+ * and those that have already been in touch. Others stay invisible.
+ */
+function contactable_tenants(int $tenantId): array
+{
+    $stmt = db()->prepare('SELECT t.id, COALESCE(NULLIF(mp.public_name, ""), t.business_name) AS business_name
+        FROM tenants t
+        LEFT JOIN marketplace_profiles mp ON mp.tenant_id = t.id
+        WHERE t.id <> ? AND t.account_status = "active"
+          AND (mp.is_public = 1 OR EXISTS (SELECT 1 FROM tenant_messages m WHERE m.from_tenant_id = t.id AND m.to_tenant_id = ?))
+        ORDER BY business_name');
+    $stmt->bind_param('ii', $tenantId, $tenantId);
+    $stmt->execute();
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    return $rows;
+}
+
 function current_tenant_branding(): array
 {
     static $cache = [];

@@ -21,6 +21,22 @@ if ($bookingId <= 0) {
     action_redirect_back('modules/returns/index.php');
 }
 
+require_tenant_record('bookings', $bookingId, 'booking', 'modules/returns/index.php');
+if (!in_array($returnStatus, ['full', 'partial', 'pending', 'damaged', 'lost'], true)) {
+    $returnStatus = 'pending';
+}
+if ($bookingItemId > 0) {
+    $line = db()->prepare('SELECT 1 FROM booking_items WHERE id = ? AND booking_id = ? AND tenant_id = ? LIMIT 1');
+    $line->bind_param('iii', $bookingItemId, $bookingId, $tenantId);
+    $line->execute();
+    $lineFound = (bool) $line->get_result()->fetch_row();
+    $line->close();
+    if (!$lineFound) {
+        flash('error', 'That item is not on the booking you chose.');
+        action_redirect_back('modules/returns/index.php');
+    }
+}
+
 $mysqli = db();
 $processedBy = (int) auth_user()['id'];
 $stmt = $mysqli->prepare('INSERT INTO returns (tenant_id, booking_id, processed_by, return_status, notes, processed_at) VALUES (?, ?, ?, ?, ?, NOW())');

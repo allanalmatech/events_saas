@@ -15,6 +15,10 @@ if ($name === '') {
     action_redirect_back('modules/categories/index.php');
 }
 
+if ($parentId > 0) {
+    require_tenant_record('item_categories', $parentId, 'parent category', 'modules/categories/index.php');
+}
+
 $mysqli = db();
 $parent = $parentId > 0 ? $parentId : null;
 $stmt = $mysqli->prepare('INSERT INTO item_categories (tenant_id, parent_id, category_name, description, created_at) VALUES (?, ?, ?, ?, NOW())');

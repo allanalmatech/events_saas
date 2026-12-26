@@ -57,7 +57,7 @@ $contentRenderer = function (): void {
             $stats[$key] = (int) ($row['c'] ?? 0);
         }
 
-        $hiredSql = 'SELECT i.item_name, SUM(bi.quantity) total_qty FROM booking_items bi INNER JOIN items i ON i.id = bi.item_id WHERE bi.tenant_id = ' . (int) $tenantId . ' GROUP BY i.item_name ORDER BY total_qty DESC LIMIT 5';
+        $hiredSql = 'SELECT i.item_name, SUM(bi.quantity) total_qty FROM booking_items bi INNER JOIN items i ON i.id = bi.item_id AND i.tenant_id = bi.tenant_id WHERE bi.tenant_id = ' . (int) $tenantId . ' GROUP BY i.item_name ORDER BY total_qty DESC LIMIT 5';
         $hiredRes = $mysqli->query($hiredSql);
         $topHired = $hiredRes ? $hiredRes->fetch_all(MYSQLI_ASSOC) : [];
 
@@ -77,7 +77,7 @@ $contentRenderer = function (): void {
 
     <?php if ($isDirector): ?>
     <section class="card" style="margin-top:14px;">
-        <h3 style="margin-top:0;">Marketplace Engagement By Tenant</h3>
+        <h2 style="margin-top:0;">Marketplace Engagement By Tenant</h2>
         <table class="table">
             <thead><tr><th>Tenant</th><th>Message Traffic</th><th>Active Ads</th></tr></thead>
             <tbody>
@@ -88,13 +88,13 @@ $contentRenderer = function (): void {
     </section>
     <?php endif; ?>
     <section class="card" style="margin-top:14px;">
-        <h3 style="margin-top:0;">Smart Suggestion</h3>
+        <h2 style="margin-top:0;">Smart Suggestion</h2>
         <p class="muted" style="margin-bottom:0;">If outsourced items keep increasing for the same category, recommend stock purchase for cost reduction and margin protection.</p>
     </section>
 
     <section class="grid cols-2" style="margin-top:14px;">
         <article class="card">
-            <h3 style="margin-top:0;">Top Hired Inventory</h3>
+            <h2 style="margin-top:0;">Top Hired Inventory</h2>
             <table class="table">
                 <thead><tr><th>Item</th><th>Total Qty</th></tr></thead>
                 <tbody>
@@ -104,7 +104,7 @@ $contentRenderer = function (): void {
             </table>
         </article>
         <article class="card">
-            <h3 style="margin-top:0;">Top Outsourced Items</h3>
+            <h2 style="margin-top:0;">Top Outsourced Items</h2>
             <table class="table">
                 <thead><tr><th>Item</th><th>Total Qty</th></tr></thead>
                 <tbody>

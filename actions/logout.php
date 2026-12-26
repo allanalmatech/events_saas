@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
 
+action_require_post();
+
 if (!auth_check()) {
     redirect('login.php');
 }

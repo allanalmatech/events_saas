@@ -26,6 +26,11 @@ if ($customerId <= 0) {
     action_redirect_back('modules/invoices/index.php');
 }
 
+require_tenant_record('customers', $customerId, 'customer', 'modules/invoices/index.php');
+if ($bookingId > 0) {
+    require_tenant_record('bookings', $bookingId, 'booking', 'modules/invoices/index.php');
+}
+
 if (!$lineTypes) {
     flash('error', 'Add at least one invoice line item.');
     action_redirect_back('modules/invoices/index.php');
@@ -115,8 +120,8 @@ $invoiceNo = 'INV-' . date('Ymd') . '-' . strtoupper(substr(md5((string) microti
 $createdBy = (int) auth_user()['id'];
 $balance = $total;
 
-$stmt = $mysqli->prepare('INSERT INTO invoices (tenant_id, booking_id, customer_id, invoice_no, issue_date, due_date, subtotal, tax_amount, total_amount, amount_paid, balance_amount, invoice_status, created_by, created_at, updated_at) VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, 0, ?, "draft", ?, NOW(), NOW())');
-$stmt->bind_param('iiisssdddii', $tenantId, $bookingId, $customerId, $invoiceNo, $issueDate, $dueDate, $subtotal, $taxAmount, $total, $balance, $createdBy);
+$stmt = $mysqli->prepare('INSERT INTO invoices (tenant_id, booking_id, customer_id, invoice_no, issue_date, due_date, subtotal, tax_amount, total_amount, amount_paid, balance_amount, invoice_status, created_by, created_at, updated_at) VALUES (?, NULLIF(?, 0), ?, ?, ?, NULLIF(?, ""), ?, ?, ?, 0, ?, "draft", ?, NOW(), NOW())');
+$stmt->bind_param('iiisssddddi', $tenantId, $bookingId, $customerId, $invoiceNo, $issueDate, $dueDate, $subtotal, $taxAmount, $total, $balance, $createdBy);
 $stmt->execute();
 $invoiceId = (int) $stmt->insert_id;
 $stmt->close();
@@ -129,7 +134,7 @@ foreach ($lines as $line) {
     $quantity = (int) $line['quantity'];
     $rate = (float) $line['rate'];
     $amount = (float) $line['amount'];
-    $lineStmt->bind_param('iisisiid', $tenantId, $invoiceId, $lineType, $referenceId, $lineDescription, $quantity, $rate, $amount);
+    $lineStmt->bind_param('iisisidd', $tenantId, $invoiceId, $lineType, $referenceId, $lineDescription, $quantity, $rate, $amount);
     $lineStmt->execute();
 }
 $lineStmt->close();

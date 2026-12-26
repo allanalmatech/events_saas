@@ -29,3 +29,17 @@ function require_tenant_record(string $table, int $id, string $label, string $fa
         action_redirect_back($fallback);
     }
 }
+
+/**
+ * Saves everything in $work together. When it throws a RecordError, nothing is
+ * saved and the person sees why.
+ */
+function action_transaction(callable $work, string $fallback)
+{
+    try {
+        return db_transaction($work);
+    } catch (RecordError $exception) {
+        flash('error', $exception->getMessage());
+        action_redirect_back($fallback);
+    }
+}

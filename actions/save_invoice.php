@@ -3,7 +3,11 @@ require_once __DIR__ . '/_bootstrap.php';
 
 action_require_post();
 require_tenant_user();
-require_permission('invoices.create');
+
+/** Creates a draft invoice, or replaces the contents of one that is still a draft. */
+
+$invoiceId = (int) post_str('invoice_id', '0');
+require_permission($invoiceId > 0 ? 'invoices.edit' : 'invoices.create');
 enforce_tenant_lock_for_write();
 
 $tenantId = (int) current_tenant_id();
@@ -11,7 +15,15 @@ $customerId = (int) post_str('customer_id', '0');
 $bookingId = (int) post_str('booking_id', '0');
 $issueDate = post_str('issue_date', date('Y-m-d'));
 $dueDate = post_str('due_date');
-$taxAmount = (float) post_str('tax_amount', '0');
+$taxAmount = parse_money(post_str('tax_amount', '0'));
+if ($taxAmount === null || !is_date($issueDate) || ($dueDate !== '' && !is_date($dueDate))) {
+    flash('error', 'Check the dates and the tax amount, then save again.');
+    action_redirect_back('modules/invoices/index.php');
+}
+if ($dueDate !== '' && $dueDate < $issueDate) {
+    flash('error', 'The due date cannot be before the issue date.');
+    action_redirect_back('modules/invoices/index.php');
+}
 
 $lineTypes = isset($_POST['line_type']) && is_array($_POST['line_type']) ? $_POST['line_type'] : [];
 $lineItemIds = isset($_POST['item_id']) && is_array($_POST['item_id']) ? $_POST['item_id'] : [];
@@ -47,12 +59,9 @@ for ($idx = 0; $idx < count($lineTypes); $idx++) {
     }
 
     $qty = (int) ($lineQuantities[$idx] ?? 0);
-    $rate = (float) ($lineRates[$idx] ?? 0);
+    $rate = (float) parse_money((string) ($lineRates[$idx] ?? '0'));
     if ($qty <= 0) {
         continue;
-    }
-    if ($rate < 0) {
-        $rate = 0;
     }
 
     $referenceId = null;
@@ -98,8 +107,8 @@ for ($idx = 0; $idx < count($lineTypes); $idx++) {
         continue;
     }
 
-    $amount = $qty * $rate;
-    $subtotal += $amount;
+    $amount = round($qty * $rate, 2);
+    $subtotal = round($subtotal + $amount, 2);
     $lines[] = [
         'type' => $type,
         'reference_id' => $referenceId,
@@ -115,30 +124,46 @@ if (!$lines) {
     action_redirect_back('modules/invoices/index.php');
 }
 
-$total = $subtotal + $taxAmount;
-$invoiceNo = 'INV-' . date('Ymd') . '-' . strtoupper(substr(md5((string) microtime(true)), 0, 6));
-$createdBy = (int) auth_user()['id'];
-$balance = $total;
-
-$stmt = $mysqli->prepare('INSERT INTO invoices (tenant_id, booking_id, customer_id, invoice_no, issue_date, due_date, subtotal, tax_amount, total_amount, amount_paid, balance_amount, invoice_status, created_by, created_at, updated_at) VALUES (?, NULLIF(?, 0), ?, ?, ?, NULLIF(?, ""), ?, ?, ?, 0, ?, "draft", ?, NOW(), NOW())');
-$stmt->bind_param('iiisssddddi', $tenantId, $bookingId, $customerId, $invoiceNo, $issueDate, $dueDate, $subtotal, $taxAmount, $total, $balance, $createdBy);
-$stmt->execute();
-$invoiceId = (int) $stmt->insert_id;
-$stmt->close();
-
-$lineStmt = $mysqli->prepare('INSERT INTO invoice_items (tenant_id, invoice_id, line_type, reference_id, line_description, quantity, rate, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())');
-foreach ($lines as $line) {
-    $lineType = (string) $line['type'];
-    $referenceId = $line['reference_id'];
-    $lineDescription = (string) $line['description'];
-    $quantity = (int) $line['quantity'];
-    $rate = (float) $line['rate'];
-    $amount = (float) $line['amount'];
-    $lineStmt->bind_param('iisisidd', $tenantId, $invoiceId, $lineType, $referenceId, $lineDescription, $quantity, $rate, $amount);
-    $lineStmt->execute();
+$total = round($subtotal + $taxAmount, 2);
+if ($total > MONEY_MAX) {
+    flash('error', 'That total is too large. Check the quantities and rates.');
+    action_redirect_back('modules/invoices/index.php');
 }
-$lineStmt->close();
 
-audit_log('invoices', 'create', 'invoices', $invoiceId, null, ['invoice_no' => $invoiceNo, 'total' => $total]);
-flash('success', 'Invoice created in draft state.');
+$isNew = $invoiceId <= 0;
+$saved = action_transaction(function () use ($tenantId, $invoiceId, $isNew, $customerId, $bookingId, $issueDate, $dueDate, $subtotal, $taxAmount, $total, $lines): array {
+    $details = [
+        'booking_id' => $bookingId ?: null, 'customer_id' => $customerId, 'issue_date' => $issueDate, 'due_date' => $dueDate !== '' ? $dueDate : null,
+        'subtotal' => (string) $subtotal, 'tax_amount' => (string) $taxAmount, 'total_amount' => (string) $total, 'balance_amount' => (string) $total,
+        'terms' => post_str('terms'),
+    ];
+    if ($isNew) {
+        $number = next_document_number('INV');
+        $invoiceId = db_insert('invoices', $details + ['tenant_id' => $tenantId, 'invoice_no' => $number, 'created_by' => (int) auth_user()['id']]);
+        $old = null;
+    } else {
+        $old = lock_invoice($invoiceId);
+        if ($old['invoice_status'] !== 'draft') {
+            throw new RecordError('Invoice ' . $old['invoice_no'] . ' has been issued, so it cannot be edited. Cancel it and create a new one instead.');
+        }
+        $number = (string) $old['invoice_no'];
+        $set = implode(', ', array_map(function (string $column): string {
+            return $column . ' = ?';
+        }, array_keys($details)));
+        db_run('UPDATE invoices SET ' . $set . ', updated_at = NOW() WHERE id = ? AND tenant_id = ?', array_merge(array_values($details), [$invoiceId, $tenantId]));
+        db_run('DELETE FROM invoice_items WHERE invoice_id = ? AND tenant_id = ?', [$invoiceId, $tenantId]);
+    }
+    foreach ($lines as $line) {
+        db_insert('invoice_items', [
+            'tenant_id' => $tenantId, 'invoice_id' => $invoiceId, 'line_type' => $line['type'], 'reference_id' => $line['reference_id'],
+            'line_description' => text_limit($line['description'], 255), 'quantity' => $line['quantity'], 'rate' => (string) $line['rate'], 'amount' => (string) $line['amount'],
+        ]);
+    }
+
+    return ['id' => $invoiceId, 'invoice_no' => $number, 'total' => $total, 'old' => $old];
+}, 'modules/invoices/index.php');
+
+$old = $saved['old'] ? ['total' => $saved['old']['total_amount'], 'customer_id' => $saved['old']['customer_id']] : null;
+audit_log('invoices', $isNew ? 'create' : 'edit', 'invoices', $saved['id'], $old, ['invoice_no' => $saved['invoice_no'], 'total' => $total]);
+flash('success', $isNew ? 'Invoice ' . $saved['invoice_no'] . ' saved as a draft. Issue it when it is ready for the customer.' : 'Invoice ' . $saved['invoice_no'] . ' updated.');
 action_redirect_back('modules/invoices/index.php');

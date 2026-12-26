@@ -10,85 +10,39 @@ $tenantId = (int) current_tenant_id();
 $bookingId = (int) post_str('booking_id', '0');
 $itemId = (int) post_str('item_id', '0');
 $quantity = (int) post_str('quantity', '0');
-$rate = (float) post_str('rate', '0');
+$fallback = 'modules/bookings/index.php';
+require_tenant_record('bookings', $bookingId, 'booking', $fallback);
+require_tenant_record('items', $itemId, 'item', $fallback);
 
-if ($bookingId <= 0 || $itemId <= 0 || $quantity <= 0) {
-    flash('error', 'Booking, item, and quantity are required.');
-    action_redirect_back('modules/bookings/index.php');
-}
-
-$mysqli = db();
-$bookingStmt = $mysqli->prepare('SELECT event_date, status FROM bookings WHERE id = ? AND tenant_id = ? LIMIT 1');
-$bookingStmt->bind_param('ii', $bookingId, $tenantId);
-$bookingStmt->execute();
-$booking = $bookingStmt->get_result()->fetch_assoc();
-$bookingStmt->close();
-
-if (!$booking) {
-    flash('error', 'Booking not found for this tenant.');
-    action_redirect_back('modules/bookings/index.php');
-}
-
-$stockStmt = $mysqli->prepare('SELECT quantity_in_store, quantity_hired_out FROM items WHERE id = ? AND tenant_id = ? LIMIT 1');
-$stockStmt->bind_param('ii', $itemId, $tenantId);
-$stockStmt->execute();
-$stockRow = $stockStmt->get_result()->fetch_assoc();
-$stockStmt->close();
-
-$totalStock = (int) (($stockRow['quantity_in_store'] ?? 0) + ($stockRow['quantity_hired_out'] ?? 0));
-if ($totalStock <= 0) {
-    flash('error', 'Selected item has no stock configured.');
-    action_redirect_back('modules/bookings/index.php');
-}
-
-$bookingStatus = (string) ($booking['status'] ?? 'draft');
-$eventDate = (string) ($booking['event_date'] ?? '');
-$activeStatuses = ['confirmed', 'in_progress', 'awaiting_return', 'partially_returned'];
-
-if (in_array($bookingStatus, $activeStatuses, true)) {
-    $reserved = 0;
-    $reservedStmt = $mysqli->prepare('SELECT COALESCE(SUM(bi.quantity),0) qty
-        FROM booking_items bi
-        INNER JOIN bookings b ON b.id = bi.booking_id AND b.tenant_id = bi.tenant_id
-        WHERE bi.tenant_id = ?
-          AND bi.item_id = ?
-          AND (
-              (b.status = "confirmed" AND b.event_date = ?)
-              OR b.status IN ("in_progress", "awaiting_return", "partially_returned")
-          )');
-    $reservedStmt->bind_param('iis', $tenantId, $itemId, $eventDate);
-    $reservedStmt->execute();
-    $reservedRow = $reservedStmt->get_result()->fetch_assoc();
-    $reservedStmt->close();
-    $reserved = (int) ($reservedRow['qty'] ?? 0);
-
-    $available = max($totalStock - $reserved, 0);
-    if ($quantity > $available) {
-        flash('error', 'Requested quantity exceeds available stock for active bookings on this date.');
-        action_redirect_back('modules/bookings/index.php');
+$lineId = action_transaction(function () use ($tenantId, $bookingId, $itemId, $quantity): int {
+    if ($quantity <= 0) {
+        throw new RecordError('Enter how many are needed.');
     }
-}
+    $rate = post_money('rate', 'Rate', true);
+    $booking = db_row('SELECT event_date, status FROM bookings WHERE id = ? AND tenant_id = ? FOR UPDATE', [$bookingId, $tenantId]);
+    if (in_array($booking['status'], ['completed', 'cancelled'], true)) {
+        throw new RecordError('This booking is closed, so items can no longer be added.');
+    }
+    // Hold the item row, so two bookings cannot both take the last ones.
+    db_row('SELECT id FROM items WHERE id = ? AND tenant_id = ? FOR UPDATE', [$itemId, $tenantId]);
+    $already = (int) db_value('SELECT COALESCE(SUM(quantity), 0) FROM booking_items WHERE booking_id = ? AND item_id = ? AND tenant_id = ? AND dispatched_at IS NULL', [$bookingId, $itemId, $tenantId]);
+    $free = stock_available($tenantId, $itemId, (string) $booking['event_date'], $bookingId) - $already;
+    if ($booking['status'] !== 'draft' && $quantity > $free) {
+        throw new RecordError('Only ' . max($free, 0) . ' more are free on that date.');
+    }
 
-$amount = $quantity * $rate;
-$mysqli->begin_transaction();
-try {
-    $insert = $mysqli->prepare('INSERT INTO booking_items (tenant_id, booking_id, item_id, quantity, rate, amount, return_status, sourced_externally, created_at) VALUES (?, ?, ?, ?, ?, ?, "pending", 0, NOW())');
-    $insert->bind_param('iiiidd', $tenantId, $bookingId, $itemId, $quantity, $rate, $amount);
-    $insert->execute();
-    $lineId = (int) $insert->insert_id;
-    $insert->close();
+    $lineId = db_insert('booking_items', [
+        'tenant_id' => $tenantId, 'booking_id' => $bookingId, 'item_id' => $itemId, 'quantity' => $quantity,
+        'rate' => (string) $rate, 'amount' => (string) round($quantity * $rate, 2),
+    ]);
+    if (in_array($booking['status'], booking_out_statuses(), true)) {
+        dispatch_booking_stock($tenantId, $bookingId);
+    }
+    refresh_booking_totals($bookingId);
 
-    $move = $mysqli->prepare('INSERT INTO item_stock_movements (tenant_id, item_id, movement_type, quantity, reference_type, reference_id, notes, created_at) VALUES (?, ?, "hire_out", ?, "booking", ?, "Booking reservation", NOW())');
-    $move->bind_param('iiii', $tenantId, $itemId, $quantity, $bookingId);
-    $move->execute();
-    $move->close();
+    return $lineId;
+}, $fallback);
 
-    $mysqli->commit();
-    audit_log('bookings', 'assign', 'booking_items', $lineId, null, ['booking_id' => $bookingId, 'item_id' => $itemId, 'quantity' => $quantity]);
-    flash('success', 'Booking item allocated.');
-} catch (Throwable $exception) {
-    $mysqli->rollback();
-    flash('error', 'Item allocation failed: ' . $exception->getMessage());
-}
-
-action_redirect_back('modules/bookings/index.php');
+audit_log('bookings', 'assign', 'booking_items', $lineId, null, ['booking_id' => $bookingId, 'item_id' => $itemId, 'quantity' => $quantity]);
+flash('success', 'Item added to the booking.');
+action_redirect_back($fallback);

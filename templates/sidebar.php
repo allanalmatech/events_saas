@@ -114,7 +114,7 @@ if (!function_exists('sidebar_link')) {
                 </div>
             </div>
 
-            <?php $finOpen = is_any_active(['/modules/invoices/', '/modules/receipts/', '/modules/payments/']); ?>
+            <?php $finOpen = is_any_active(['/modules/books/', '/modules/invoices/', '/modules/receipts/', '/modules/payments/', '/modules/expenses/']); ?>
             <div class="menu-group <?php echo $finOpen ? 'open' : ''; ?>">
                 <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $finOpen ? 'true' : 'false'; ?>" title="Finance">
                     <span class="icon" aria-hidden="true"><i class="fa-solid fa-money-bill-wave"></i></span>
@@ -122,9 +122,11 @@ if (!function_exists('sidebar_link')) {
                     <span class="caret" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
                 </button>
                 <div class="submenu">
+                    <?php sidebar_link(app_url('modules/books/index.php'), 'Money overview', active_nav('/modules/books/'), 'fa-scale-balanced', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/invoices/index.php'), 'Invoices', active_nav('/modules/invoices/'), 'fa-file-invoice-dollar', 'submenu-link'); ?>
-                    <?php sidebar_link(app_url('modules/receipts/index.php'), 'Receipts', active_nav('/modules/receipts/'), 'fa-receipt', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/payments/index.php'), 'Payments', active_nav('/modules/payments/'), 'fa-wallet', 'submenu-link'); ?>
+                    <?php sidebar_link(app_url('modules/receipts/index.php'), 'Receipts', active_nav('/modules/receipts/'), 'fa-receipt', 'submenu-link'); ?>
+                    <?php sidebar_link(app_url('modules/expenses/index.php'), 'Expenses', active_nav('/modules/expenses/'), 'fa-money-bill-transfer', 'submenu-link'); ?>
                 </div>
             </div>
 

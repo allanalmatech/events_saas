@@ -76,6 +76,16 @@ Run `DB_USER=... DB_PASS=... php tests/tenant_isolation.php` after changing an a
 3. Set the `EVENTSAAS_CRON_TOKEN` environment variable. The scheduled subscription endpoints refuse to run without it.
 4. Password reset emails use PHP `mail()`. Without working email, run `php tools/create_reset_link.php <email>` on the server.
 
+After the bookkeeping update (migration 010), give staff roles the new `books.*` and `expenses.*` permissions if they need them, and check the Receipts page for old receipts that matched no payment.
+
+## 11) Bookkeeping and Stock
+
+- Money in is recorded payments and money out is recorded expenses. Neither is edited or deleted, only cancelled with a reason.
+- An invoice's paid and balance figures come from its payments through `refresh_invoice_balance()`. Do not write them directly. Drafts are not counted as owed.
+- A payment always creates its receipt. Numbers come from `next_document_number()`.
+- `quantity_total` = in store + hired out + damaged + lost. Adding an item to a booking only reserves it. `set_booking_status()` moves stock when the booking goes out, and `process_return.php` brings it back.
+- Run `DB_USER=... DB_PASS=... php tests/bookkeeping.php` after changing money or stock code. It shares `tests/harness.php` with the isolation test.
+
 ## Running in Docker
 
 `docker compose up -d --build` starts the app and its own MariaDB. Put `APP_URL`, `DB_PASS`, `EVENTSAAS_CRON_TOKEN` and optionally `APP_PORT` in `.env`, which is never committed. The app listens on 127.0.0.1 only, so a reverse proxy with HTTPS goes in front. Database updates run at each start. Create the first Director with `docker compose exec app php tools/create_director.php <email> "<name>"`. Uploads and the database live in the `storage` and `database` volumes: back up both.

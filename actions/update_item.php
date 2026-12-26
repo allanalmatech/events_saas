@@ -21,7 +21,7 @@ if ($itemId <= 0 || $name === '' || $qtyTotal < 0) {
 }
 
 $mysqli = db();
-$oldStmt = $mysqli->prepare('SELECT id, item_name, sku, quantity_total, quantity_in_store, quantity_hired_out, owner_type, status FROM items WHERE id = ? AND tenant_id = ? LIMIT 1');
+$oldStmt = $mysqli->prepare('SELECT id, item_name, sku, quantity_total, quantity_in_store, quantity_hired_out, quantity_damaged, quantity_lost, owner_type, status FROM items WHERE id = ? AND tenant_id = ? LIMIT 1');
 $oldStmt->bind_param('ii', $itemId, $tenantId);
 $oldStmt->execute();
 $old = $oldStmt->get_result()->fetch_assoc();
@@ -37,16 +37,17 @@ if ($sku === '') {
 }
 
 $hiredOut = (int) $old['quantity_hired_out'];
-if ($qtyTotal < $hiredOut) {
-    flash('error', 'Quantity total cannot be less than already hired-out quantity (' . $hiredOut . ').');
+$notInStore = $hiredOut + (int) $old['quantity_damaged'] + (int) $old['quantity_lost'];
+if ($qtyTotal < $notInStore) {
+    flash('error', 'The total cannot be less than ' . $notInStore . ', which is how many are hired out, damaged or lost.');
     action_redirect_back('modules/items/index.php?edit_id=' . $itemId);
 }
 
-$qtyInStore = $qtyTotal - $hiredOut;
+$qtyInStore = $qtyTotal - $notInStore;
 
 try {
-    $stmt = $mysqli->prepare('UPDATE items SET item_name = ?, sku = ?, unit_type = ?, quantity_total = ?, quantity_in_store = ?, owner_type = ?, status = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?');
-    $stmt->bind_param('sssiissii', $name, $sku, $unitType, $qtyTotal, $qtyInStore, $ownerType, $status, $itemId, $tenantId);
+    $stmt = $mysqli->prepare('UPDATE items SET item_name = ?, sku = ?, unit_type = ?, quantity_total = ?, quantity_in_store = ? - quantity_hired_out - quantity_damaged - quantity_lost, owner_type = ?, status = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?');
+    $stmt->bind_param('sssiissii', $name, $sku, $unitType, $qtyTotal, $qtyTotal, $ownerType, $status, $itemId, $tenantId);
     $stmt->execute();
     $stmt->close();
 

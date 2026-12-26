@@ -10,7 +10,7 @@ if ($receiptId <= 0) {
     exit('Receipt not specified.');
 }
 
-$stmt = db()->prepare('SELECT r.*, i.invoice_no, c.full_name AS customer_name, c.phone AS customer_phone, t.business_name, t.tagline AS business_description, t.email AS business_email, t.phone AS business_phone, t.address AS business_address, t.logo_path AS business_logo_path, ts.receipt_footer, tu.full_name AS issued_by_name FROM receipts r INNER JOIN invoices i ON i.id = r.invoice_id AND i.tenant_id = r.tenant_id INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id INNER JOIN tenants t ON t.id = r.tenant_id LEFT JOIN tenant_settings ts ON ts.tenant_id = t.id LEFT JOIN tenant_users tu ON tu.id = r.received_by AND tu.tenant_id = r.tenant_id WHERE r.id = ? AND r.tenant_id = ? LIMIT 1');
+$stmt = db()->prepare('SELECT r.*, p.payment_status, i.invoice_no, c.full_name AS customer_name, c.phone AS customer_phone, t.business_name, t.tagline AS business_description, t.email AS business_email, t.phone AS business_phone, t.address AS business_address, t.logo_path AS business_logo_path, ts.receipt_footer, tu.full_name AS issued_by_name FROM receipts r INNER JOIN invoices i ON i.id = r.invoice_id AND i.tenant_id = r.tenant_id INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id INNER JOIN tenants t ON t.id = r.tenant_id LEFT JOIN payments p ON p.receipt_id = r.id AND p.tenant_id = r.tenant_id LEFT JOIN tenant_settings ts ON ts.tenant_id = t.id LEFT JOIN tenant_users tu ON tu.id = r.received_by AND tu.tenant_id = r.tenant_id WHERE r.id = ? AND r.tenant_id = ? LIMIT 1');
 $stmt->bind_param('ii', $receiptId, $tenantId);
 $stmt->execute();
 $receipt = $stmt->get_result()->fetch_assoc();
@@ -90,6 +90,7 @@ $creditPhone = trim((string) ($platform['support_phone'] ?? ''));
         <?php if (!empty($receipt['business_description'])): ?><div class="center muted" style="margin-top:4px;"><?php echo e($receipt['business_description']); ?></div><?php endif; ?>
 
         <div class="hr"></div>
+        <?php if ($receipt['payment_status'] === 'void'): ?><div class="center" style="border:2px solid #111;padding:4px;margin-bottom:6px;"><b>CANCELLED - NOT VALID</b></div><?php endif; ?>
         <div class="center"><b>PAYMENT RECEIPT</b></div>
         <div class="center muted">No: <?php echo e($receipt['receipt_no']); ?></div>
         <div class="center muted">Date: <?php echo e($receipt['receipt_date']); ?></div>

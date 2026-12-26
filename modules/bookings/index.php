@@ -37,8 +37,10 @@ $contentRenderer = function (): void {
         $services = $serviceStmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $serviceStmt->close();
 
-        $sql = 'SELECT b.id, b.booking_ref, b.customer_id, b.event_date, b.status, b.event_type, b.notes, c.full_name AS customer_name, b.event_location,
+        $sql = 'SELECT b.id, b.booking_ref, b.customer_id, b.event_date, b.status, b.event_type, b.notes, b.total_amount, b.amount_paid, c.full_name AS customer_name, b.event_location,
                 EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id) AS has_invoices,
+                EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id AND i.invoice_status <> "void") AS has_active_invoice,
+                EXISTS(SELECT 1 FROM expenses x WHERE x.tenant_id = b.tenant_id AND x.booking_id = b.id) AS has_expenses,
                 EXISTS(SELECT 1 FROM returns r WHERE r.tenant_id = b.tenant_id AND r.booking_id = b.id) AS has_returns
                 FROM bookings b
                 INNER JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
@@ -94,7 +96,6 @@ $contentRenderer = function (): void {
         .modal-backdrop.open { display:flex; }
         .modal-card { width:100%; max-width:700px; max-height:90vh; overflow:auto; }
         .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-        .action-col { width:70px; }
         .bookings-table-wrap { width:100%; overflow-x:auto; }
 
         @media (max-width: 860px) {
@@ -189,7 +190,7 @@ $contentRenderer = function (): void {
 
         <div class="bookings-table-wrap">
             <table class="table bookings-table">
-                <thead><tr><th>Ref</th><th>Customer</th><th>Date</th><th>Location</th><th>Status</th><th class="action-col">Edit</th></tr></thead>
+                <thead><tr><th>Ref</th><th>Customer</th><th>Date</th><th>Location</th><th>Status</th><th class="num">Worth</th><th class="num">Paid</th><th>Actions</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
@@ -197,18 +198,28 @@ $contentRenderer = function (): void {
                         <td data-label="Customer"><?php echo e($row['customer_name']); ?></td>
                         <td data-label="Date"><?php echo e($row['event_date']); ?></td>
                         <td data-label="Location"><?php echo e($row['event_location']); ?></td>
-                        <td data-label="Status"><?php echo e($row['status']); ?></td>
-                        <td data-label="Edit"><button class="btn btn-ghost" type="button" data-modal-open="edit-booking-<?php echo (int) $row['id']; ?>" title="Edit booking"><i class="fa-solid fa-pencil"></i></button></td>
+                        <td data-label="Status"><?php echo e(ucfirst(str_replace('_', ' ', $row['status']))); ?></td>
+                        <td data-label="Worth" class="num"><?php echo money($row['total_amount']); ?></td>
+                        <td data-label="Paid" class="num"><?php echo money($row['amount_paid']); ?></td>
+                        <td data-label="Actions"><div class="actions-cell">
+                            <?php if (!$row['has_active_invoice'] && $row['status'] !== 'cancelled' && (float) $row['total_amount'] > 0 && can('invoices.create')): ?>
+                                <form method="post" action="<?php echo e(app_url('actions/invoice_booking.php')); ?>"><?php echo csrf_input(); ?><input type="hidden" name="booking_id" value="<?php echo (int) $row['id']; ?>"><button class="btn btn-ghost btn-small" type="submit">Make invoice</button></form>
+                            <?php elseif ($row['has_active_invoice']): ?>
+                                <a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/invoices/index.php?q=' . urlencode($row['booking_ref']))); ?>">See invoice</a>
+                            <?php endif; ?>
+                            <?php if (in_array($row['status'], booking_out_statuses(), true)): ?><a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/returns/index.php?booking=' . (int) $row['id'])); ?>">Record return</a><?php endif; ?>
+                            <button class="btn btn-ghost" type="button" data-modal-open="edit-booking-<?php echo (int) $row['id']; ?>" title="Edit booking"><i class="fa-solid fa-pencil"></i></button>
+                        </div></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr class="no-bookings-row"><td colspan="6" class="muted">No bookings found.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr class="no-bookings-row"><td colspan="8" class="muted">No bookings found.</td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
     </section>
 
     <?php foreach ($rows as $row): ?>
-        <?php $hasTransaction = !empty($row['has_invoices']) || !empty($row['has_returns']); ?>
+        <?php $hasTransaction = !empty($row['has_invoices']) || !empty($row['has_returns']) || !empty($row['has_expenses']) || in_array($row['status'], booking_out_statuses(), true); ?>
         <div class="modal-backdrop" id="edit-booking-<?php echo (int) $row['id']; ?>">
             <div class="card modal-card">
                 <div class="modal-header"><h2 style="margin:0;">Edit Booking: <?php echo e($row['booking_ref']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
@@ -216,7 +227,7 @@ $contentRenderer = function (): void {
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="booking_id" value="<?php echo (int) $row['id']; ?>">
                     <div class="field"><label>Customer</label><select name="customer_id" required><?php foreach ($customers as $customer): ?><option value="<?php echo (int) $customer['id']; ?>" <?php echo (int) $row['customer_id'] === (int) $customer['id'] ? 'selected' : ''; ?>><?php echo e($customer['full_name']); ?></option><?php endforeach; ?></select></div>
-                    <div class="field"><label>Event Date</label><input type="date" name="event_date" value="<?php echo e($row['event_date']); ?>" min="<?php echo e(date('Y-m-d')); ?>" required></div>
+                    <div class="field"><label>Event Date</label><input type="date" name="event_date" value="<?php echo e($row['event_date']); ?>" min="<?php echo e(min($row['event_date'], date('Y-m-d'))); ?>" required></div>
                     <div class="field"><label>Event Location</label><input name="event_location" value="<?php echo e($row['event_location']); ?>"></div>
                     <div class="field"><label>Event Type</label><input name="event_type" value="<?php echo e($row['event_type']); ?>"></div>
                     <div class="field"><label>Status</label><select name="status"><option value="draft" <?php echo $row['status'] === 'draft' ? 'selected' : ''; ?>>Draft</option><option value="confirmed" <?php echo $row['status'] === 'confirmed' ? 'selected' : ''; ?>>Confirmed</option><option value="in_progress" <?php echo $row['status'] === 'in_progress' ? 'selected' : ''; ?>>In Progress</option><option value="awaiting_return" <?php echo $row['status'] === 'awaiting_return' ? 'selected' : ''; ?>>Awaiting Return</option><option value="partially_returned" <?php echo $row['status'] === 'partially_returned' ? 'selected' : ''; ?>>Partially Returned</option><option value="completed" <?php echo $row['status'] === 'completed' ? 'selected' : ''; ?>>Completed</option><option value="cancelled" <?php echo $row['status'] === 'cancelled' ? 'selected' : ''; ?>>Cancelled</option></select></div>
@@ -228,7 +239,7 @@ $contentRenderer = function (): void {
                     <?php echo csrf_input(); ?>
                     <input type="hidden" name="booking_id" value="<?php echo (int) $row['id']; ?>">
                     <button class="btn btn-ghost" type="submit" <?php echo $hasTransaction ? 'disabled' : ''; ?> data-confirm="Delete this booking? This action cannot be undone.">Delete Booking</button>
-                    <?php if ($hasTransaction): ?><div class="muted" style="margin-top:6px;">Cannot delete: booking is already involved in a transaction.</div><?php endif; ?>
+                    <?php if ($hasTransaction): ?><div class="muted" style="margin-top:6px;">Cannot delete: this booking has an invoice, a return, an expense or items out.</div><?php endif; ?>
                 </form>
             </div>
         </div>
@@ -286,7 +297,7 @@ $contentRenderer = function (): void {
                 <div class="field"><label>Item Name</label><input name="item_name" required></div>
                 <div class="field"><label>Provider Name</label><input name="provider_name" required></div>
                 <div class="field"><label>Provider Phone</label><input name="provider_phone"></div>
-                <div class="field"><label>Source Cost</label><input type="number" min="0" step="0.01" name="source_cost" value="0"></div>
+                <div class="field"><label>Total cost agreed with provider</label><input type="number" min="0" step="0.01" name="source_cost" value="0"></div>
                 <div class="field"><label>Quantity</label><input type="number" min="1" name="quantity" value="1"></div>
                 <button class="btn btn-primary" type="submit">Save Outsourced Item</button>
             </form>

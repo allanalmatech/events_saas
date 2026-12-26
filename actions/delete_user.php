@@ -46,6 +46,7 @@ $checks = [
     'bookings' => 'SELECT COUNT(*) c FROM bookings WHERE tenant_id = ? AND created_by = ?',
     'invoices' => 'SELECT COUNT(*) c FROM invoices WHERE tenant_id = ? AND created_by = ?',
     'payments' => 'SELECT COUNT(*) c FROM payments WHERE tenant_id = ? AND created_by = ?',
+    'expenses' => 'SELECT COUNT(*) c FROM expenses WHERE tenant_id = ? AND created_by = ?',
     'receipts' => 'SELECT COUNT(*) c FROM receipts WHERE tenant_id = ? AND received_by = ?',
     'returns' => 'SELECT COUNT(*) c FROM returns WHERE tenant_id = ? AND processed_by = ?',
     'item_stock_movements' => 'SELECT COUNT(*) c FROM item_stock_movements WHERE tenant_id = ? AND created_by = ?',

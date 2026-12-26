@@ -4,36 +4,52 @@ require_once __DIR__ . '/_bootstrap.php';
 action_require_post();
 require_tenant_user();
 require_permission('payments.create');
+enforce_tenant_lock_for_write();
+
+/** Records money received. The receipt is made at the same time, so the two can never disagree. */
 
 $tenantId = (int) current_tenant_id();
 $invoiceId = (int) post_str('invoice_id', '0');
-$amount = (float) post_str('amount', '0');
-$method = post_str('payment_method');
-$reference = post_str('payment_reference');
-$paymentDate = post_str('payment_date', date('Y-m-d'));
 
-if ($invoiceId <= 0 || $amount <= 0) {
-    flash('error', 'Invoice and valid amount are required.');
-    action_redirect_back('modules/payments/index.php');
-}
+$saved = action_transaction(function () use ($tenantId, $invoiceId): array {
+    $key = post_submission_key('payments');
+    $amount = post_money('amount', 'Amount');
+    $date = post_past_date('payment_date', 'Payment date');
+    $method = post_payment_method();
+    $reference = text_limit(post_str('payment_reference'), 80);
+    $invoice = lock_invoice($invoiceId);
 
-require_tenant_record('invoices', $invoiceId, 'invoice', 'modules/payments/index.php');
+    if ($invoice['invoice_status'] === 'void') {
+        throw new RecordError('Invoice ' . $invoice['invoice_no'] . ' was cancelled, so it cannot take payments.');
+    }
+    $balance = round((float) $invoice['total_amount'] - (float) $invoice['amount_paid'], 2);
+    if ($balance <= 0) {
+        throw new RecordError('Invoice ' . $invoice['invoice_no'] . ' is already fully paid.');
+    }
+    if ($amount > $balance) {
+        throw new RecordError('That is more than the ' . money($balance) . ' left on invoice ' . $invoice['invoice_no'] . '. Enter ' . money($balance) . ' or less.');
+    }
 
-$mysqli = db();
-$createdBy = (int) auth_user()['id'];
-$mysqli->begin_transaction();
-$stmt = $mysqli->prepare('INSERT INTO payments (tenant_id, invoice_id, amount, payment_date, payment_method, payment_reference, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())');
-$stmt->bind_param('iidsssi', $tenantId, $invoiceId, $amount, $paymentDate, $method, $reference, $createdBy);
-$stmt->execute();
-$paymentId = (int) $stmt->insert_id;
-$stmt->close();
+    // Taking money against a draft is what makes it a real invoice.
+    issue_invoice($invoiceId);
 
-$up = $mysqli->prepare('UPDATE invoices SET balance_amount = GREATEST(total_amount - amount_paid - ?, 0), amount_paid = amount_paid + ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?');
-$up->bind_param('ddii', $amount, $amount, $invoiceId, $tenantId);
-$up->execute();
-$up->close();
-$mysqli->commit();
+    $userId = (int) auth_user()['id'];
+    $receiptNo = next_document_number('RCT');
+    $receiptId = db_insert('receipts', [
+        'tenant_id' => $tenantId, 'invoice_id' => $invoiceId, 'receipt_no' => $receiptNo, 'receipt_date' => $date,
+        'amount_paid' => (string) $amount, 'payment_method' => $method, 'payment_reference' => $reference,
+        'balance_after' => (string) round($balance - $amount, 2), 'received_by' => $userId,
+    ]);
+    $paymentId = db_insert('payments', [
+        'tenant_id' => $tenantId, 'invoice_id' => $invoiceId, 'receipt_id' => $receiptId, 'amount' => (string) $amount,
+        'payment_date' => $date, 'payment_method' => $method, 'payment_reference' => $reference,
+        'notes' => text_limit(post_str('notes'), 255), 'submission_key' => $key, 'created_by' => $userId,
+    ]);
+    refresh_invoice_balance($invoiceId);
 
-audit_log('payments', 'create', 'payments', $paymentId, null, ['invoice_id' => $invoiceId, 'amount' => $amount]);
-flash('success', 'Payment captured.');
+    return ['id' => $paymentId, 'invoice_id' => $invoiceId, 'receipt_no' => $receiptNo, 'amount' => $amount, 'left' => round($balance - $amount, 2)];
+}, 'modules/payments/index.php');
+
+audit_log('payments', 'create', 'payments', $saved['id'], null, $saved);
+flash('success', 'Payment of ' . money($saved['amount']) . ' recorded. Receipt ' . $saved['receipt_no'] . ' is ready to print. ' . ($saved['left'] > 0 ? money($saved['left']) . ' is still to be paid.' : 'The invoice is fully paid.'));
 action_redirect_back('modules/payments/index.php');

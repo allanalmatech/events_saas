@@ -11,9 +11,12 @@ $contentRenderer = function (): void {
     $rows = [];
     $q = get_str('q');
     $status = get_str('status');
+    $seesBooks = auth_role() === 'tenant_user' && can('books.view');
 
     if ($tenantId > 0 && ($mysqli = db_try())) {
-        $sql = 'SELECT id, full_name, phone, email, status, created_at FROM customers WHERE tenant_id = ?';
+        $sql = 'SELECT customers.id, full_name, phone, email, status, customers.created_at,
+            (SELECT COALESCE(SUM(i.balance_amount), 0) FROM invoices i WHERE i.customer_id = customers.id AND i.tenant_id = customers.tenant_id AND i.invoice_status = "finalized") AS owes
+            FROM customers WHERE tenant_id = ?';
         $types = 'i';
         $params = [$tenantId];
 
@@ -64,19 +67,21 @@ $contentRenderer = function (): void {
             <button class="btn btn-primary" type="button" data-modal-open="add-customer-modal">+ Customer</button>
         </div>
 
-        <table class="table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><th>Created</th></tr></thead>
+        <table class="table table-cards">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><?php if ($seesBooks): ?><th class="num">Owes you</th><?php endif; ?><th>Added</th><?php if ($seesBooks): ?><th><span class="visually-hidden">Actions</span></th><?php endif; ?></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr>
-                    <td><?php echo e($row['full_name']); ?></td>
-                    <td><?php echo e($row['phone']); ?></td>
-                    <td><?php echo e($row['email']); ?></td>
-                    <td><?php echo e($row['status']); ?></td>
-                    <td><?php echo e($row['created_at']); ?></td>
+                    <td data-label="Name"><?php echo e($row['full_name']); ?></td>
+                    <td data-label="Phone"><?php echo e($row['phone']); ?></td>
+                    <td data-label="Email"><?php echo e($row['email']); ?></td>
+                    <td data-label="Status"><?php echo e($row['status']); ?></td>
+                    <?php if ($seesBooks): ?><td data-label="Owes you" class="num"><?php echo money($row['owes']); ?></td><?php endif; ?>
+                    <td data-label="Added"><?php echo e(substr((string) $row['created_at'], 0, 10)); ?></td>
+                    <?php if ($seesBooks): ?><td data-label=""><a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/books/statement.php?customer=' . (int) $row['id'])); ?>" target="_blank" rel="noopener">Statement</a></td><?php endif; ?>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$rows): ?><tr><td colspan="5" class="muted">No customers found.</td></tr><?php endif; ?>
+            <?php if (!$rows): ?><tr><td colspan="7" class="muted empty">No customers found.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </section>

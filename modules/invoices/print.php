@@ -4,68 +4,52 @@ require_tenant_user();
 require_permission('invoices.print');
 
 $tenantId = (int) current_tenant_id();
-$invoiceId = (int) get_str('id', '0');
-
-if ($invoiceId <= 0) {
-    exit('Invoice not specified.');
-}
-
-$stmt = db()->prepare('SELECT i.*, c.full_name AS customer_name, c.phone AS customer_phone, t.business_name, t.email AS business_email, t.phone AS business_phone FROM invoices i INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id INNER JOIN tenants t ON t.id = i.tenant_id WHERE i.id = ? AND i.tenant_id = ? LIMIT 1');
-$stmt->bind_param('ii', $invoiceId, $tenantId);
-$stmt->execute();
-$invoice = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-$lineItems = [];
-$lineStmt = db()->prepare('SELECT line_type, line_description, quantity, rate, amount FROM invoice_items WHERE tenant_id = ? AND invoice_id = ? ORDER BY id ASC');
-if ($lineStmt) {
-    $lineStmt->bind_param('ii', $tenantId, $invoiceId);
-    $lineStmt->execute();
-    $lineItems = $lineStmt->get_result()->fetch_all(MYSQLI_ASSOC);
-    $lineStmt->close();
-}
-
+$invoice = db_row(
+    'SELECT i.*, c.full_name, c.phone, c.email, c.address, b.booking_ref, b.event_date, b.event_type, b.event_location, s.invoice_footer
+     FROM invoices i
+     INNER JOIN customers c ON c.id = i.customer_id AND c.tenant_id = i.tenant_id
+     LEFT JOIN bookings b ON b.id = i.booking_id AND b.tenant_id = i.tenant_id
+     LEFT JOIN tenant_settings s ON s.tenant_id = i.tenant_id
+     WHERE i.id = ? AND i.tenant_id = ?',
+    [(int) get_str('id', '0'), $tenantId]
+);
 if (!$invoice) {
-    exit('Invoice not found.');
+    stop_with_page(404, 'Invoice not found', 'Go back to Invoices and choose one from the list.');
 }
+$lines = db_rows('SELECT line_description, quantity, rate, amount FROM invoice_items WHERE invoice_id = ? AND tenant_id = ? ORDER BY id', [(int) $invoice['id'], $tenantId]);
+$business = db_row('SELECT business_name, email, phone, address, logo_path, currency_code FROM tenants WHERE id = ?', [$tenantId]);
+$documentTitle = 'Invoice ' . $invoice['invoice_no'];
+include __DIR__ . '/../../templates/document_open.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Invoice <?php echo e($invoice['invoice_no']); ?></title>
-    <style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:8px}</style>
-</head>
-<body>
-<h1><?php echo e($invoice['business_name']); ?></h1>
-<h2>Invoice <?php echo e($invoice['invoice_no']); ?></h2>
-<p>Customer: <?php echo e($invoice['customer_name']); ?> | Phone: <?php echo e($invoice['customer_phone']); ?></p>
-<p>Issue Date: <?php echo e($invoice['issue_date']); ?> | Due Date: <?php echo e($invoice['due_date']); ?></p>
-<h3>Items & Services</h3>
-<table>
-    <thead>
-        <tr><th>Description</th><th>Type</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
-    </thead>
-    <tbody>
-    <?php foreach ($lineItems as $line): ?>
-        <tr>
-            <td><?php echo e($line['line_description']); ?></td>
-            <td><?php echo e($line['line_type']); ?></td>
-            <td><?php echo (int) $line['quantity']; ?></td>
-            <td><?php echo number_format((float) $line['rate'], 2); ?></td>
-            <td><?php echo number_format((float) $line['amount'], 2); ?></td>
-        </tr>
-    <?php endforeach; ?>
-    <?php if (!$lineItems): ?><tr><td colspan="5">No line items.</td></tr><?php endif; ?>
-    </tbody>
-</table>
-<table>
-    <tr><th>Subtotal</th><td><?php echo number_format((float) $invoice['subtotal'], 2); ?></td></tr>
-    <tr><th>Tax</th><td><?php echo number_format((float) $invoice['tax_amount'], 2); ?></td></tr>
-    <tr><th>Total</th><td><?php echo number_format((float) $invoice['total_amount'], 2); ?></td></tr>
-    <tr><th>Paid</th><td><?php echo number_format((float) $invoice['amount_paid'], 2); ?></td></tr>
-    <tr><th>Balance</th><td><?php echo number_format((float) $invoice['balance_amount'], 2); ?></td></tr>
-</table>
-<script>window.print();</script>
-</body>
-</html>
+    <?php if ($invoice['invoice_status'] === 'void'): ?><p class="doc-stamp">Cancelled. Do not pay this invoice.</p><?php endif; ?>
+    <?php if ($invoice['invoice_status'] === 'draft'): ?><p class="doc-stamp draft">Draft, not yet issued</p><?php endif; ?>
+    <header class="doc-head">
+        <?php include __DIR__ . '/../../templates/document_business.php'; ?>
+        <div class="doc-title">
+            <h1>Invoice</h1>
+            <p><strong><?php echo e($invoice['invoice_no']); ?></strong><br>Issued <?php echo e(date('j F Y', strtotime($invoice['issue_date']))); ?><?php if ($invoice['due_date']): ?><br>Due <?php echo e(date('j F Y', strtotime($invoice['due_date']))); ?><?php endif; ?></p>
+        </div>
+    </header>
+    <section class="doc-meta">
+        <div><h2>Bill to</h2><p><strong><?php echo e($invoice['full_name']); ?></strong><?php foreach (['phone', 'email', 'address'] as $field): if ((string) $invoice[$field] !== ''): ?><br><?php echo e($invoice[$field]); ?><?php endif; endforeach; ?></p></div>
+        <?php if ($invoice['booking_ref']): ?>
+        <div><h2>Event</h2><p><?php echo e(implode(', ', array_filter([$invoice['event_type'], date('j F Y', strtotime($invoice['event_date']))]))); ?><?php if ((string) $invoice['event_location'] !== ''): ?><br><?php echo e($invoice['event_location']); ?><?php endif; ?><br>Booking <?php echo e($invoice['booking_ref']); ?></p></div>
+        <?php endif; ?>
+    </section>
+    <table>
+        <thead><tr><th>Description</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+        <?php foreach ($lines as $line): ?>
+            <tr><td><?php echo e($line['line_description']); ?></td><td class="num"><?php echo (int) $line['quantity']; ?></td><td class="num"><?php echo money($line['rate']); ?></td><td class="num"><?php echo money($line['amount']); ?></td></tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <table class="doc-totals">
+        <tr><th scope="row">Subtotal</th><td class="num"><?php echo money($invoice['subtotal']); ?></td></tr>
+        <?php if ((float) $invoice['tax_amount'] > 0): ?><tr><th scope="row">Tax</th><td class="num"><?php echo money($invoice['tax_amount']); ?></td></tr><?php endif; ?>
+        <tr><th scope="row">Total</th><td class="num"><?php echo money($invoice['total_amount']); ?></td></tr>
+        <tr><th scope="row">Paid</th><td class="num"><?php echo money($invoice['amount_paid']); ?></td></tr>
+        <tr><th scope="row">Balance to pay</th><td class="num"><?php echo e($business['currency_code']) . ' ' . money($invoice['balance_amount']); ?></td></tr>
+    </table>
+    <?php foreach (['terms', 'invoice_footer'] as $field): if (trim((string) $invoice[$field]) !== ''): ?><p class="doc-note"><?php echo e(trim((string) $invoice[$field])); ?></p><?php endif; endforeach; ?>
+<?php include __DIR__ . '/../../templates/document_close.php'; ?>

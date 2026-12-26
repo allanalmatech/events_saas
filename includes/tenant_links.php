@@ -38,6 +38,8 @@ function tenant_links(): array
         ['receipts', 'invoice_id', 'invoices', 'CASCADE', 'tenant_id'],
         ['payments', 'invoice_id', 'invoices', 'CASCADE', 'tenant_id'],
         ['payments', 'receipt_id', 'receipts', 'RESTRICT', 'tenant_id'],
+        ['expenses', 'booking_id', 'bookings', 'RESTRICT', 'tenant_id'],
+        ['expenses', 'outsourced_item_id', 'outsourced_items', 'RESTRICT', 'tenant_id'],
         ['ticket_replies', 'ticket_id', 'support_tickets', 'CASCADE', 'tenant_id'],
         ['tenant_users', 'role_id', 'roles', 'RESTRICT', 'tenant_id'],
         ['user_roles', 'user_id', 'tenant_users', 'CASCADE', 'tenant_id'],
@@ -54,11 +56,25 @@ function tenant_links(): array
     ];
 }
 
+/** The links whose tables exist so far. Early updates run before later tables are created. */
+function existing_tenant_links(mysqli $mysqli): array
+{
+    $columns = [];
+    $result = $mysqli->query('SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()');
+    while ($row = $result->fetch_assoc()) {
+        $columns[$row['t'] . '.' . $row['c']] = true;
+    }
+
+    return array_values(array_filter(tenant_links(), function (array $link) use ($columns): bool {
+        return isset($columns[$link[0] . '.' . $link[1]], $columns[$link[2] . '.id']);
+    }));
+}
+
 /** Rows that already point at another tenant's record: ['table.column' => [row ids]]. */
 function tenant_link_violations(mysqli $mysqli): array
 {
     $found = [];
-    foreach (tenant_links() as [$child, $column, $parent, , $tenantColumn]) {
+    foreach (existing_tenant_links($mysqli) as [$child, $column, $parent, , $tenantColumn]) {
         $result = $mysqli->query("SELECT c.id FROM `$child` c INNER JOIN `$parent` p ON p.id = c.`$column` WHERE p.tenant_id <> c.`$tenantColumn` ORDER BY c.id");
         if ($result && $result->num_rows > 0) {
             $found[$child . '.' . $column] = array_map('intval', array_column($result->fetch_all(MYSQLI_ASSOC), 'id'));
@@ -94,12 +110,12 @@ function apply_tenant_links(mysqli $mysqli): void
         }
     };
 
-    foreach (array_unique(array_column(tenant_links(), 2)) as $parent) {
+    foreach (array_unique(array_column(existing_tenant_links($mysqli), 2)) as $parent) {
         if (!$exists('STATISTICS', 'INDEX_NAME', $parent, 'uq_tenant_row')) {
             $run("ALTER TABLE `$parent` ADD UNIQUE KEY uq_tenant_row (tenant_id, id)");
         }
     }
-    foreach (tenant_links() as [$child, $column, $parent, $onDelete, $tenantColumn]) {
+    foreach (existing_tenant_links($mysqli) as [$child, $column, $parent, $onDelete, $tenantColumn]) {
         $name = 'fk_tenant_' . $child . '_' . $column;
         if (!$exists('TABLE_CONSTRAINTS', 'CONSTRAINT_NAME', $child, $name)) {
             $run("ALTER TABLE `$child` ADD CONSTRAINT `$name` FOREIGN KEY (`$tenantColumn`, `$column`) REFERENCES `$parent` (tenant_id, id) ON DELETE $onDelete");

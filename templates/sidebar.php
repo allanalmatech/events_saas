@@ -97,7 +97,7 @@ if (!function_exists('sidebar_link')) {
                 </div>
             </div>
 
-            <?php $opsOpen = is_any_active(['/modules/items/', '/modules/services/', '/modules/bookings/', '/modules/returns/', '/modules/workers/', '/modules/calendar/']); ?>
+            <?php $opsOpen = is_any_active(['/modules/items/', '/modules/services/', '/modules/bookings/', '/modules/dispatch/', '/modules/returns/', '/modules/workers/', '/modules/calendar/']); ?>
             <div class="menu-group <?php echo $opsOpen ? 'open' : ''; ?>">
                 <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $opsOpen ? 'true' : 'false'; ?>" title="Operations">
                     <span class="icon" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span>
@@ -108,6 +108,7 @@ if (!function_exists('sidebar_link')) {
                     <?php sidebar_link(app_url('modules/items/index.php'), 'Inventory', active_nav('/modules/items/'), 'fa-boxes-stacked', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/services/index.php'), 'Services', active_nav('/modules/services/'), 'fa-screwdriver-wrench', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/bookings/index.php'), 'Bookings', active_nav('/modules/bookings/'), 'fa-calendar-check', 'submenu-link'); ?>
+                    <?php sidebar_link(app_url('modules/dispatch/index.php'), 'Dispatch', active_nav('/modules/dispatch/'), 'fa-truck', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/returns/index.php'), 'Returns', active_nav('/modules/returns/'), 'fa-rotate-left', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/workers/index.php'), 'Workers', active_nav('/modules/workers/'), 'fa-people-carry-box', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/calendar/index.php'), 'Calendar', active_nav('/modules/calendar/'), 'fa-calendar-days', 'submenu-link'); ?>

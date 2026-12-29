@@ -37,9 +37,9 @@ $contentRenderer = function (): void {
         $services = $serviceStmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $serviceStmt->close();
 
-        $sql = 'SELECT b.id, b.booking_ref, b.customer_id, b.event_date, b.status, b.event_type, b.notes, b.total_amount, b.amount_paid, c.full_name AS customer_name, b.event_location,
+        $sql = 'SELECT b.id, b.booking_ref, b.customer_id, b.event_date, b.return_date, b.status, b.event_type, b.notes, b.total_amount, b.amount_paid, c.full_name AS customer_name, b.event_location,
                 EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id) AS has_invoices,
-                EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id AND i.invoice_status <> "void") AS has_active_invoice,
+                EXISTS(SELECT 1 FROM invoices i WHERE i.tenant_id = b.tenant_id AND i.booking_id = b.id AND i.invoice_status <> "void" AND i.return_id IS NULL) AS has_active_invoice,
                 EXISTS(SELECT 1 FROM expenses x WHERE x.tenant_id = b.tenant_id AND x.booking_id = b.id) AS has_expenses,
                 EXISTS(SELECT 1 FROM returns r WHERE r.tenant_id = b.tenant_id AND r.booking_id = b.id) AS has_returns
                 FROM bookings b
@@ -228,6 +228,7 @@ $contentRenderer = function (): void {
                     <input type="hidden" name="booking_id" value="<?php echo (int) $row['id']; ?>">
                     <div class="field"><label>Customer</label><select name="customer_id" required><?php foreach ($customers as $customer): ?><option value="<?php echo (int) $customer['id']; ?>" <?php echo (int) $row['customer_id'] === (int) $customer['id'] ? 'selected' : ''; ?>><?php echo e($customer['full_name']); ?></option><?php endforeach; ?></select></div>
                     <div class="field"><label>Event Date</label><input type="date" name="event_date" value="<?php echo e($row['event_date']); ?>" min="<?php echo e(min($row['event_date'], date('Y-m-d'))); ?>" required></div>
+                    <div class="field"><label>Items due back (optional)</label><input type="date" name="return_date" value="<?php echo e($row['return_date']); ?>"></div>
                     <div class="field"><label>Event Location</label><input name="event_location" value="<?php echo e($row['event_location']); ?>"></div>
                     <div class="field"><label>Event Type</label><input name="event_type" value="<?php echo e($row['event_type']); ?>"></div>
                     <div class="field"><label>Status</label><select name="status"><option value="draft" <?php echo $row['status'] === 'draft' ? 'selected' : ''; ?>>Draft</option><option value="confirmed" <?php echo $row['status'] === 'confirmed' ? 'selected' : ''; ?>>Confirmed</option><option value="in_progress" <?php echo $row['status'] === 'in_progress' ? 'selected' : ''; ?>>In Progress</option><option value="awaiting_return" <?php echo $row['status'] === 'awaiting_return' ? 'selected' : ''; ?>>Awaiting Return</option><option value="partially_returned" <?php echo $row['status'] === 'partially_returned' ? 'selected' : ''; ?>>Partially Returned</option><option value="completed" <?php echo $row['status'] === 'completed' ? 'selected' : ''; ?>>Completed</option><option value="cancelled" <?php echo $row['status'] === 'cancelled' ? 'selected' : ''; ?>>Cancelled</option></select></div>
@@ -252,6 +253,7 @@ $contentRenderer = function (): void {
                 <?php echo csrf_input(); ?>
                 <div class="field"><label>Customer</label><select name="customer_id" required><?php foreach ($customers as $customer): ?><option value="<?php echo (int) $customer['id']; ?>"><?php echo e($customer['full_name']); ?></option><?php endforeach; ?></select></div>
                 <div class="field"><label>Event Date</label><input type="date" name="event_date" min="<?php echo e(date('Y-m-d')); ?>" required></div>
+                <div class="field"><label>Items due back (optional)</label><input type="date" name="return_date"><p class="hint">Leave empty when they come back the same day. Stock stays reserved until this date.</p></div>
                 <div class="field"><label>Event Location</label><input name="event_location"></div>
                 <div class="field"><label>Event Type</label><input name="event_type"></div>
                 <div class="field"><label>Notes</label><textarea name="notes"></textarea></div>

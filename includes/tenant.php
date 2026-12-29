@@ -26,7 +26,7 @@ function tenant_scope_sql(string $field = 'tenant_id'): string
 /** Whether a record in a tenant-owned table belongs to the tenant that is signed in. */
 function tenant_owns(string $table, int $id): bool
 {
-    $tables = ['bookings', 'booking_items', 'customers', 'expenses', 'invoices', 'item_categories', 'items', 'outsourced_items', 'payments', 'receipts', 'roles', 'services', 'support_tickets', 'tenant_users'];
+    $tables = ['bookings', 'booking_items', 'booking_workers', 'customers', 'expenses', 'invoices', 'item_categories', 'items', 'outsourced_items', 'payments', 'receipts', 'returns', 'roles', 'services', 'support_tickets', 'tenant_users', 'worker_accountability'];
     if (!in_array($table, $tables, true)) {
         throw new InvalidArgumentException('Not a tenant-owned table: ' . $table);
     }

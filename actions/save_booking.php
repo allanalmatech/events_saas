@@ -25,16 +25,27 @@ if ($customerId <= 0 || $eventDate === '') {
 
 require_tenant_record('customers', $customerId, 'customer', 'modules/bookings/index.php');
 
-if (strtotime($eventDate) < strtotime(date('Y-m-d'))) {
+if (!is_date($eventDate)) {
+    flash('error', 'Enter the event date.');
+    action_redirect_back('modules/bookings/index.php');
+}
+if ($eventDate < date('Y-m-d')) {
     flash('error', 'Backdated bookings are not allowed.');
+    action_redirect_back('modules/bookings/index.php');
+}
+
+try {
+    $returnDate = post_return_date($eventDate);
+} catch (RecordError $exception) {
+    flash('error', $exception->getMessage());
     action_redirect_back('modules/bookings/index.php');
 }
 
 $bookingRef = 'BK-' . date('Ymd') . '-' . strtoupper(substr(md5((string) microtime(true)), 0, 6));
 $mysqli = db();
-$stmt = $mysqli->prepare('INSERT INTO bookings (tenant_id, booking_ref, customer_id, event_date, event_location, event_type, notes, status, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, "draft", ?, NOW(), NOW())');
+$stmt = $mysqli->prepare('INSERT INTO bookings (tenant_id, booking_ref, customer_id, event_date, return_date, event_location, event_type, notes, status, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "draft", ?, NOW(), NOW())');
 $createdBy = (int) auth_user()['id'];
-$stmt->bind_param('isissssi', $tenantId, $bookingRef, $customerId, $eventDate, $eventLocation, $eventType, $notes, $createdBy);
+$stmt->bind_param('isisssssi', $tenantId, $bookingRef, $customerId, $eventDate, $returnDate, $eventLocation, $eventType, $notes, $createdBy);
 $stmt->execute();
 $id = (int) $stmt->insert_id;
 $stmt->close();

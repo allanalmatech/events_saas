@@ -19,6 +19,9 @@ function db(): mysqli
         throw new RuntimeException('Could not set database charset.');
     }
 
+    // Times written by the database use the business clock, like the dates written by PHP.
+    $connection->query("SET time_zone = '" . date('P') . "'");
+
     return $connection;
 }
 

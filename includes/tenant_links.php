@@ -34,6 +34,7 @@ function tenant_links(): array
         ['return_items', 'booking_item_id', 'booking_items', 'RESTRICT', 'tenant_id'],
         ['invoices', 'customer_id', 'customers', 'RESTRICT', 'tenant_id'],
         ['invoices', 'booking_id', 'bookings', 'RESTRICT', 'tenant_id'],
+        ['invoices', 'return_id', 'returns', 'RESTRICT', 'tenant_id'],
         ['invoice_items', 'invoice_id', 'invoices', 'CASCADE', 'tenant_id'],
         ['receipts', 'invoice_id', 'invoices', 'CASCADE', 'tenant_id'],
         ['payments', 'invoice_id', 'invoices', 'CASCADE', 'tenant_id'],

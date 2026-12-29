@@ -26,7 +26,7 @@ function tenant_scope_sql(string $field = 'tenant_id'): string
 /** Whether a record in a tenant-owned table belongs to the tenant that is signed in. */
 function tenant_owns(string $table, int $id): bool
 {
-    $tables = ['bookings', 'booking_items', 'customers', 'expenses', 'invoices', 'item_categories', 'items', 'outsourced_items', 'payments', 'receipts', 'roles', 'services', 'support_tickets', 'tenant_users'];
+    $tables = ['bookings', 'booking_items', 'booking_workers', 'customers', 'expenses', 'invoices', 'item_categories', 'items', 'marketplace_catalogue', 'outsourced_items', 'payments', 'receipts', 'returns', 'roles', 'services', 'support_tickets', 'tenant_users', 'worker_accountability'];
     if (!in_array($table, $tables, true)) {
         throw new InvalidArgumentException('Not a tenant-owned table: ' . $table);
     }
@@ -47,7 +47,8 @@ function tenant_owns(string $table, int $id): bool
 
 /**
  * Businesses this tenant may message: those with a public marketplace profile,
- * and those that have already been in touch. Others stay invisible.
+ * and those that have already been in touch, by message or with a request to hire.
+ * Others stay invisible.
  */
 function contactable_tenants(int $tenantId): array
 {
@@ -55,9 +56,10 @@ function contactable_tenants(int $tenantId): array
         FROM tenants t
         LEFT JOIN marketplace_profiles mp ON mp.tenant_id = t.id
         WHERE t.id <> ? AND t.account_status = "active"
-          AND (mp.is_public = 1 OR EXISTS (SELECT 1 FROM tenant_messages m WHERE m.from_tenant_id = t.id AND m.to_tenant_id = ?))
+          AND (mp.is_public = 1 OR EXISTS (SELECT 1 FROM tenant_messages m WHERE m.from_tenant_id = t.id AND m.to_tenant_id = ?)
+               OR EXISTS (SELECT 1 FROM hire_requests h WHERE (h.from_tenant_id = t.id AND h.to_tenant_id = ?) OR (h.status = "accepted" AND h.to_tenant_id = t.id AND h.from_tenant_id = ?)))
         ORDER BY business_name');
-    $stmt->bind_param('ii', $tenantId, $tenantId);
+    $stmt->bind_param('iiii', $tenantId, $tenantId, $tenantId, $tenantId);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();

@@ -191,7 +191,7 @@ $contentRenderer = function (): void {
                         <td data-label="Lost"><?php echo (int) $row['quantity_lost']; ?></td>
                         <td data-label="Owner"><?php echo e($row['owner_type']); ?></td>
                         <td data-label="Status"><?php echo e($row['status']); ?></td>
-                        <td data-label="Action"><button class="btn btn-ghost" type="button" data-modal-open="edit-item-<?php echo (int) $row['id']; ?>">Edit</button></td>
+                        <td data-label="Action"><button class="btn btn-ghost" type="button" data-modal-open="edit-item-<?php echo (int) $row['id']; ?>">Edit</button><?php if ((int) $row['quantity_damaged'] + (int) $row['quantity_lost'] > 0 && can('items.edit')): ?> <button class="btn btn-ghost" type="button" data-modal-open="settle-item-<?php echo (int) $row['id']; ?>">Repair or write off</button><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$rows): ?><tr class="no-items-row"><td colspan="11" class="muted">No items found for the selected filter.</td></tr><?php endif; ?>
@@ -260,6 +260,24 @@ $contentRenderer = function (): void {
             </form>
         </div>
     </div>
+
+    <?php foreach ($rows as $row): if ((int) $row['quantity_damaged'] + (int) $row['quantity_lost'] === 0 || !can('items.edit')) { continue; } ?>
+        <div class="modal-backdrop" id="settle-item-<?php echo (int) $row['id']; ?>">
+            <div class="card modal-card">
+                <div class="modal-header"><h2 style="margin:0;"><?php echo e($row['item_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+                <p><?php echo (int) $row['quantity_damaged']; ?> damaged, <?php echo (int) $row['quantity_lost']; ?> lost.</p>
+                <form method="post" action="<?php echo e(app_url('actions/settle_stock.php')); ?>">
+                    <?php echo csrf_input(); ?>
+                    <input type="hidden" name="item_id" value="<?php echo (int) $row['id']; ?>">
+                    <div class="field"><label>What happened</label><select name="outcome"><?php foreach (stock_outcomes() as $key => $outcome): if ((int) $row[$outcome['from']] === 0) { continue; } ?><option value="<?php echo e($key); ?>"><?php echo e($outcome['label'] . ($outcome['sign'] === '+' ? ', back in the store' : ', take off my stock')); ?></option><?php endforeach; ?></select></div>
+                    <div class="field"><label>How many</label><input type="number" inputmode="numeric" min="1" max="<?php echo max((int) $row['quantity_damaged'], (int) $row['quantity_lost']); ?>" name="quantity" value="1" required></div>
+                    <div class="field"><label>Notes (optional)</label><input name="notes" maxlength="200"></div>
+                    <button class="btn btn-primary" type="submit">Save</button>
+                    <p class="muted" style="margin-bottom:0;">If a repair cost money, record it on the Expenses page too.</p>
+                </form>
+            </div>
+        </div>
+    <?php endforeach; ?>
 
     <?php foreach ($rows as $row): ?>
         <div class="modal-backdrop" id="edit-item-<?php echo (int) $row['id']; ?>">

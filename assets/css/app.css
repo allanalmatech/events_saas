@@ -677,10 +677,17 @@ body.sidebar-collapsed .submenu .submenu-link .label {
 .return-booking form { margin-top: 10px; }
 .return-table input { min-width: 80px; max-width: 130px; }
 
+.team-job { border-top: 1px solid var(--outline); padding: 16px 0; }
+.team-job h3 { margin: 0 0 4px; }
+.team-job > p { margin: 0 0 8px; }
+.team-job .filters { margin-top: 10px; }
+.team-job form { margin-bottom: 0; }
+
 .ledger { list-style: none; margin: 0; padding: 0; }
 .ledger li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--outline); }
 .ledger li:last-child { border-bottom: 0; }
 .ledger span { color: var(--muted); }
+.ledger .late { color: var(--danger); }
 .ledger b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .money-lead { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px 40px; padding: 24px 28px; margin-bottom: 14px; }
@@ -714,4 +721,50 @@ body.sidebar-collapsed .submenu .submenu-link .label {
     .table-cards td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 7px 0; text-align: right; }
     .table-cards td::before { content: attr(data-label); color: var(--muted); font-size: 13px; text-align: left; }
     .table-cards td.empty { display: block; text-align: left; }
+}
+
+.team-job a, .team-job + p a, .dispatch-job a { color: inherit; }
+.dispatch-job { margin-bottom: 14px; }
+.dispatch-job .money-columns { gap: 14px 40px; }
+.dispatch-job h3, .dispatch-job h4 { margin: 0 0 4px; }
+.dispatch-job .page-actions p, .dispatch-job .money-columns { margin-bottom: 0; }
+
+@media print {
+    body { background: #fff; --text: #1f1c1b; --muted: #57504d; --surface: #fff; --surface-soft: #fff; --outline: #bbb; color: var(--text); }
+    .sidebar, .sidebar-overlay, .topbar, .alert, .app-footer, .no-print, main > .glass { display: none !important; }
+    .app { display: block; }
+    .main { margin: 0; padding: 0; }
+    .card { box-shadow: none; break-inside: avoid; }
+}
+
+.hire-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.hire-page > :only-child { grid-column: 1 / -1; max-width: 860px; }
+.hire-page h2 { overflow-wrap: anywhere; }
+.hire-page .table .field { margin: 0; display: block; }
+.hire-page .hire-price { max-width: 150px; text-align: right; }
+.hire-lines, .star-choice { border: 0; padding: 0; margin: 0 0 14px; }
+.hire-lines legend, .star-choice legend { font-weight: 600; margin-bottom: 8px; }
+.hire-line { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 12px; align-items: end; border-bottom: 1px solid var(--outline); margin-bottom: 12px; padding-bottom: 6px; }
+.hire-line .btn { justify-self: start; margin-bottom: 12px; }
+.hire-total { font-size: 18px; text-align: right; }
+.hire-history { list-style: none; padding: 0; margin: 0 0 14px; }
+.hire-history li { padding: 10px 0; border-bottom: 1px solid var(--outline); overflow-wrap: anywhere; }
+.hire-history p { margin: 6px 0 0; }
+.star-choice label { display: inline-flex; gap: 6px; align-items: center; padding: 8px 14px 8px 0; }
+.hire-page a:not(.btn), .chat a, .back-link a { color: inherit; }
+.btn[hidden] { display: none; }
+
+.chat { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr); gap: 14px; align-items: start; }
+.chat-list { list-style: none; margin: 0; padding: 0; }
+.chat-list a { display: block; padding: 12px; border-radius: 12px; text-decoration: none; overflow-wrap: anywhere; }
+.chat-list a:hover, .chat-list a[aria-current] { background: var(--outline); }
+.chat-list span { display: block; font-size: 13px; }
+.chat-messages { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.chat-messages li { max-width: 80%; align-self: flex-start; border: 1px solid var(--outline); border-radius: 14px; padding: 10px 14px; overflow-wrap: anywhere; }
+.chat-messages li.ours { align-self: flex-end; border-color: var(--primary); }
+.chat-messages p { margin: 4px 0; }
+
+@media (max-width: 760px) {
+    .hire-page, .chat, .hire-line { grid-template-columns: minmax(0, 1fr); }
+    .chat.has-open .chat-people { order: 2; }
 }

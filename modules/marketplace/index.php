@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../includes/functions.php';
 $pageTitle = 'Marketplace';
 $moduleKey = 'marketplace';
 $modulePermission = 'marketplace.view';
-$moduleDescription = 'Publish tenant services/catalogue and discover community collaboration opportunities.';
+$moduleDescription = 'Offer your items and services to other businesses, and hire theirs.';
 
 $contentRenderer = function (): void {
     $tenantId = (int) current_tenant_id();
@@ -19,6 +19,10 @@ $contentRenderer = function (): void {
     $csrf = csrf_token();
 
     ensure_marketplace_social_tables();
+    $from = is_date(get_str('from')) && get_str('from') >= date('Y-m-d') ? get_str('from') : '';
+    $until = $from !== '' && is_date(get_str('until')) && get_str('until') >= $from ? get_str('until') : $from;
+    $ownItems = db_rows('SELECT id, item_name AS name FROM items WHERE tenant_id = ? AND status = "active" ORDER BY item_name LIMIT 500', [$tenantId]);
+    $ownServices = db_rows('SELECT id, service_name AS name FROM services WHERE tenant_id = ? AND status = "active" ORDER BY service_name LIMIT 500', [$tenantId]);
 
     if ($tenantId > 0 && ($mysqli = db_try())) {
         $p = $mysqli->prepare('SELECT public_name, about_text, contact_email, contact_phone, location_text, is_public FROM marketplace_profiles WHERE tenant_id = ? LIMIT 1');
@@ -27,7 +31,7 @@ $contentRenderer = function (): void {
         $profile = $p->get_result()->fetch_assoc();
         $p->close();
 
-        $baseSelect = 'SELECT c.id, c.tenant_id, c.title, c.listing_type, c.description, c.availability_status, c.media_path, c.is_active, c.created_at,
+        $baseSelect = 'SELECT c.id, c.tenant_id, c.title, c.listing_type, c.description, c.availability_status, c.media_path, c.is_active, c.created_at, c.price, c.min_quantity, c.item_id, c.service_id, t.currency_code,
             COALESCE(NULLIF(mp.public_name, ""), t.business_name) AS provider_name,
             COALESCE(mp.contact_phone, "") AS provider_phone,
             (SELECT COUNT(*) FROM marketplace_listing_views v WHERE v.listing_id = c.id) AS viewer_count,
@@ -93,7 +97,21 @@ $contentRenderer = function (): void {
         }
     }
 
-    $renderCard = function (array $row, string $instanceKey) use ($tenantId, $imagesByListing): void {
+    $ratings = hire_ratings(array_column(array_merge($feedRows, $myRows), 'tenant_id'));
+
+    /** Price, smallest order and stock link, shared by the publish and edit forms. */
+    $stockFields = function (array $row) use ($ownItems, $ownServices): void {
+        $covers = !empty($row['item_id']) ? 'item:' . $row['item_id'] : (!empty($row['service_id']) ? 'service:' . $row['service_id'] : ''); ?>
+        <div class="field"><label>Price for one (optional)</label><input name="price" inputmode="decimal" autocomplete="off" value="<?php echo isset($row['price']) ? e(money($row['price'])) : ''; ?>"></div>
+        <div class="field"><label>Smallest order</label><input name="min_quantity" type="number" min="1" value="<?php echo max((int) ($row['min_quantity'] ?? 1), 1); ?>"></div>
+        <div class="field"><label>Your item or service (optional)</label><select name="covers"><option value="">Not linked</option>
+            <?php foreach (['item' => $ownItems, 'service' => $ownServices] as $kind => $options): if (!$options) { continue; } ?><optgroup label="<?php echo $kind === 'item' ? 'Items' : 'Services'; ?>"><?php foreach ($options as $option): $key = $kind . ':' . $option['id']; ?><option value="<?php echo e($key); ?>"<?php echo $covers === $key ? ' selected' : ''; ?>><?php echo e($option['name']); ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
+        </select><p class="hint">Link an item and others can check whether your smallest order is free on their dates. They see yes or no, never how many you have.</p></div>
+        <?php
+    };
+
+    $renderCard = function (array $row, string $instanceKey) use ($tenantId, $imagesByListing, $ratings, $from, $until): void {
+        $free = $from !== '' ? listing_is_free($row, $from, $until) : null;
         $listingId = (int) ($row['id'] ?? 0);
         $images = $imagesByListing[$listingId] ?? [];
         $coverImage = $images ? $images[0] : '';
@@ -123,7 +141,12 @@ $contentRenderer = function (): void {
 
             <h3 class="post-title"><?php echo e((string) ($row['title'] ?? 'Untitled')); ?></h3>
             <div class="post-description"><?php echo nl2br(e((string) ($row['description'] ?? ''))); ?></div>
-            <div class="post-sub muted">Availability: <?php echo e((string) ($row['availability_status'] ?? '')); ?><?php if ($isOwnListing): ?> · Your Ad<?php endif; ?></div>
+            <?php if ($row['price'] !== null): ?><p class="post-price"><strong><?php echo e(money($row['price']) . ' ' . $row['currency_code']); ?></strong> for one<?php if ((int) $row['min_quantity'] > 1): ?>, from <?php echo (int) $row['min_quantity']; ?><?php endif; ?></p><?php endif; ?>
+            <?php if ($free !== null): ?><p class="post-price"><span class="status <?php echo $free ? 'status-paid' : 'status-overdue'; ?>"><?php echo $free ? 'Free on your dates' : 'Not free on your dates'; ?></span></p><?php endif; ?>
+            <div class="post-sub muted">Availability: <?php echo e((string) ($row['availability_status'] ?? '')); ?><?php if ($isOwnListing): ?> · Your Ad<?php endif; ?><?php if (!(int) $row['is_active']): ?> · Hidden<?php endif; ?></div>
+            <div class="post-sub muted"><?php echo e(rating_words($ratings[(int) $row['tenant_id']] ?? null)); ?></div>
+            <?php if (!$isOwnListing && can('bookings.create')): ?><p><a class="btn btn-primary btn-small" href="<?php echo e(app_url('modules/hires/ask.php?listing=' . $listingId . ($from !== '' ? '&from=' . $from . '&until=' . $until : ''))); ?>">Ask to hire<span class="visually-hidden"> <?php echo e((string) $row['title']); ?></span></a></p>
+            <?php elseif ($isOwnListing && can('marketplace.edit')): ?><p><button class="btn btn-ghost btn-small" type="button" data-modal-open="edit-ad-<?php echo $listingId; ?>">Edit ad</button></p><?php endif; ?>
 
             <div class="post-stats">
                 <form method="post" action="<?php echo e(app_url('actions/toggle_marketplace_like.php')); ?>">
@@ -193,6 +216,7 @@ $contentRenderer = function (): void {
         .post-image-count { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,0.68); color:#fff; font-size:12px; border-radius:999px; padding:3px 8px; }
         .post-title { margin:0 0 6px 0; font-size:15px; }
         .post-description { margin-bottom:6px; color:var(--text); }
+        .post-price { margin:0 0 8px; }
         .post-sub { margin-bottom:8px; font-size:12px; }
 
         .post-stats { display:flex; align-items:center; gap:6px; padding-top:8px; border-top:1px solid var(--line); }
@@ -231,13 +255,21 @@ $contentRenderer = function (): void {
         <div class="market-toolbar">
             <div>
                 <h2 style="margin:0 0 4px 0;">Marketplace Feed</h2>
-                <div class="muted">Clean social feed with quick reactions, lazy comments, and sharing.</div>
+                <div class="muted">Find what you are short of, check your dates, and ask to hire it.</div>
             </div>
             <div class="market-kpi">
                 <button class="btn btn-ghost" type="button" data-modal-open="market-profile-modal">Marketplace Profile</button>
                 <button class="btn btn-primary" type="button" data-modal-open="publish-ad-modal">+ Publish Ad</button>
             </div>
         </div>
+
+        <form class="filters" method="get" action="<?php echo e(app_url('modules/marketplace/index.php')); ?>" style="margin-bottom:14px;">
+            <div class="field"><label>Needed on</label><input type="date" name="from" min="<?php echo e(date('Y-m-d')); ?>" value="<?php echo e($from); ?>" required></div>
+            <div class="field"><label>Given back on (optional)</label><input type="date" name="until" min="<?php echo e(date('Y-m-d')); ?>" value="<?php echo e($until !== $from ? $until : ''); ?>"></div>
+            <button class="btn btn-ghost" type="submit">See what is free</button>
+            <?php if ($from !== ''): ?><a class="btn btn-ghost" href="<?php echo e(app_url('modules/marketplace/index.php')); ?>">Clear dates</a><?php endif; ?>
+        </form>
+        <?php if ($from !== ''): ?><p class="muted">Ads that do not say are not linked to stock. Ask the business.</p><?php endif; ?>
 
         <div class="market-tabs">
             <button class="btn btn-ghost market-tab-btn active" type="button" data-tab-target="community">Community</button>
@@ -299,10 +331,29 @@ $contentRenderer = function (): void {
                 <div class="field"><label>Description</label><textarea name="description"></textarea></div>
                 <div class="field"><label>Ad Images (up to 4)</label><input type="file" name="listing_images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple></div>
                 <div class="field"><label>Availability</label><input name="availability_status" value="Available"></div>
+                <?php $stockFields([]); ?>
                 <button class="btn btn-primary" type="submit">Publish</button>
             </form>
         </div>
     </div>
+
+    <?php if (can('marketplace.edit')): foreach ($myRows as $row): ?>
+    <div class="modal-backdrop" id="edit-ad-<?php echo (int) $row['id']; ?>">
+        <div class="card modal-card">
+            <div class="modal-header"><h2 style="margin:0;">Edit ad</h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <form method="post" action="<?php echo e(app_url('actions/update_marketplace_listing.php')); ?>">
+                <?php echo csrf_input(); ?>
+                <input type="hidden" name="listing_id" value="<?php echo (int) $row['id']; ?>">
+                <div class="field"><label>Title</label><input name="title" maxlength="180" value="<?php echo e($row['title']); ?>" required></div>
+                <div class="field"><label>Description</label><textarea name="description"><?php echo e($row['description']); ?></textarea></div>
+                <div class="field"><label>Availability</label><input name="availability_status" maxlength="80" value="<?php echo e($row['availability_status']); ?>"></div>
+                <?php $stockFields($row); ?>
+                <div class="field"><label>Who can see it</label><select name="is_active"><option value="1">Other businesses</option><option value="0"<?php echo (int) $row['is_active'] ? '' : ' selected'; ?>>Hidden</option></select></div>
+                <button class="btn btn-primary" type="submit">Save ad</button>
+            </form>
+        </div>
+    </div>
+    <?php endforeach; endif; ?>
 
     <?php foreach ($modalRows as $listingId => $row): ?>
         <?php

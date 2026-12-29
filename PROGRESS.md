@@ -1,18 +1,18 @@
 # EventSaaS progress
 
-The one plan for this project: what works, what is missing, and what comes next. Last updated 26 December 2026.
+The one plan for this project: what works, what is missing, and what comes next. Last updated 29 December 2026.
 
 **Goal:** a system where event service providers run their business, keep proper books and book each other. Many businesses share it, and none can see another's private information.
 
-**Now:** phase 1, bookkeeping, is built and waiting for review. **Next:** phase 2, operations.
+**Now:** phases 2 and 3, operations and booking between businesses, are built and waiting for review. **Next:** phase 4, notifications and reminders.
 
 | Phase | Status |
 |---|---|
 | 0. Foundation | Done, merged 26 December 2026 |
-| 1. Bookkeeping | Built, in review |
-| 2. Operations | Next |
-| 3. Booking between businesses | Not started |
-| 4. Notifications and reminders | Not started |
+| 1. Bookkeeping | Done, merged 26 December 2026 |
+| 2. Operations | Built, in review |
+| 3. Booking between businesses | Built, in review |
+| 4. Notifications and reminders | Next |
 | 5. Reports | Not started |
 | 6. Look, ease of use and accessibility | Started in phases 0 and 1 |
 | 7. Security hardening | Isolation done in phase 0, the rest not started |
@@ -65,26 +65,34 @@ Later, if businesses ask for it
 
 ## 2. Operations
 
-- [ ] Assign workers to a booking, and see who is already busy that day
-- [ ] Dispatch list: what leaves, who takes it, when
-- [ ] Mark items hired from another business as returned to it
-- [ ] Charge a customer for damaged or missing items
-- [ ] Repair damaged stock, find missing stock, or write it off
-- [ ] Close a worker accountability issue
-- [ ] Edit a customer, and show who is a repeat customer
-- [ ] Calendar shows returns, workers and payments due as well as bookings
+- [x] Assign workers to a booking with a duty, and see who is already busy that day
+- [x] Dispatch list for a day: what leaves, who takes it, where it goes. It prints, and "Send out" moves the stock and signs the team out
+- [x] A date items are due back, which keeps the stock reserved until then
+- [x] Mark items hired from another business as given back to it
+- [x] Charge a customer for damaged or missing items, kept apart from the hire itself
+- [x] Repair damaged stock, find missing stock, or write it off
+- [x] Close a worker issue with a note
+- [x] Edit a customer, and show who is a repeat customer
+- [x] Calendar shows items due back, payments due and teams as well as events
+
+Later, if businesses ask for it
+- [ ] Casual workers who have no account
+- [ ] Pay owed to workers, worked out from the events they did
 
 ## 3. Booking between businesses
 
-Today the marketplace has listings, likes, comments and one-way messages.
+- [x] Ask another business for items or services on a date
+- [x] The other business accepts, declines or offers a different price
+- [x] An accepted request makes a booking for one side and a hired item for the other, with only the shared details visible to both
+- [x] Availability on listings, without showing stock counts or customers
+- [x] Two-way conversations
+- [x] Ratings after a completed job
+- [x] Isolation tests for everything two businesses share
+- [x] Listings can be edited and hidden, and can show a price and a smallest order
 
-- [ ] Ask another business for items or services on a date
-- [ ] The other business accepts, declines or offers a different price
-- [ ] An accepted request makes a booking for one side and a hired item for the other, with only the shared details visible to both
-- [ ] Availability on listings, without showing stock counts or customers
-- [ ] Two-way conversations
-- [ ] Ratings after a completed job
-- [ ] Isolation tests for everything two businesses share
+Later, if businesses ask for it
+- [ ] Hires between businesses that keep books in different currencies
+- [ ] Change the days or quantities of a request without sending a new one
 
 ## 4. Notifications and reminders
 
@@ -118,6 +126,7 @@ Today reports are counts and top lists, and the "smart suggestion" is fixed text
 ## 7. Security hardening
 
 - [x] Tenant isolation, sign-in attempt limits, one-time form tokens
+- [x] Text typed into a booking can no longer run as code on the calendar, which directors also see
 - [ ] Check every write action against a locked or expired business. Settings, categories, messages and broadcasts are known to skip it
 - [ ] Remove uploaded profile photos from the public repository (the owner's decision)
 - [ ] Uploads: check type and size everywhere, and serve private files only to their business

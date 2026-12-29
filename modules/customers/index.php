@@ -14,7 +14,8 @@ $contentRenderer = function (): void {
     $seesBooks = auth_role() === 'tenant_user' && can('books.view');
 
     if ($tenantId > 0 && ($mysqli = db_try())) {
-        $sql = 'SELECT customers.id, full_name, phone, email, status, customers.created_at,
+        $sql = 'SELECT customers.id, full_name, phone, email, address, notes, status, customers.created_at,
+            (SELECT COUNT(*) FROM bookings b WHERE b.customer_id = customers.id AND b.tenant_id = customers.tenant_id AND b.status <> "cancelled") AS bookings,
             (SELECT COALESCE(SUM(i.balance_amount), 0) FROM invoices i WHERE i.customer_id = customers.id AND i.tenant_id = customers.tenant_id AND i.invoice_status = "finalized") AS owes
             FROM customers WHERE tenant_id = ?';
         $types = 'i';
@@ -51,10 +52,6 @@ $contentRenderer = function (): void {
     <style>
         .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; align-items:end; }
         .toolbar .field { margin:0; min-width:200px; }
-        .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px; }
-        .modal-backdrop.open { display:flex; }
-        .modal-card { width:100%; max-width:620px; max-height:90vh; overflow:auto; }
-        .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
     </style>
 
     <section class="card">
@@ -68,20 +65,24 @@ $contentRenderer = function (): void {
         </div>
 
         <table class="table table-cards">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><?php if ($seesBooks): ?><th class="num">Owes you</th><?php endif; ?><th>Added</th><?php if ($seesBooks): ?><th><span class="visually-hidden">Actions</span></th><?php endif; ?></tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><th>Bookings</th><?php if ($seesBooks): ?><th class="num">Owes you</th><?php endif; ?><th>Added</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr>
                     <td data-label="Name"><?php echo e($row['full_name']); ?></td>
                     <td data-label="Phone"><?php echo e($row['phone']); ?></td>
                     <td data-label="Email"><?php echo e($row['email']); ?></td>
-                    <td data-label="Status"><?php echo e($row['status']); ?></td>
+                    <td data-label="Status"><?php echo e(ucfirst($row['status'])); ?></td>
+                    <td data-label="Bookings"><span><?php echo (int) $row['bookings']; ?><?php if ((int) $row['bookings'] > 1): ?> <span class="status">Repeat</span><?php endif; ?></span></td>
                     <?php if ($seesBooks): ?><td data-label="Owes you" class="num"><?php echo money($row['owes']); ?></td><?php endif; ?>
                     <td data-label="Added"><?php echo e(substr((string) $row['created_at'], 0, 10)); ?></td>
-                    <?php if ($seesBooks): ?><td data-label=""><a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/books/statement.php?customer=' . (int) $row['id'])); ?>" target="_blank" rel="noopener">Statement</a></td><?php endif; ?>
+                    <td data-label=""><div class="actions-cell">
+                        <?php if (can('customers.edit')): ?><button class="btn btn-ghost btn-small" type="button" data-modal-open="edit-customer-<?php echo (int) $row['id']; ?>">Edit</button><?php endif; ?>
+                        <?php if ($seesBooks): ?><a class="btn btn-ghost btn-small" href="<?php echo e(app_url('modules/books/statement.php?customer=' . (int) $row['id'])); ?>" target="_blank" rel="noopener">Statement</a><?php endif; ?>
+                    </div></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$rows): ?><tr><td colspan="7" class="muted empty">No customers found.</td></tr><?php endif; ?>
+            <?php if (!$rows): ?><tr><td colspan="8" class="muted empty">No customers found.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </section>
@@ -101,36 +102,24 @@ $contentRenderer = function (): void {
         </div>
     </div>
 
-    <script>
-        (function () {
-            var openButtons = document.querySelectorAll('[data-modal-open]');
-            var closeButtons = document.querySelectorAll('[data-modal-close]');
-
-            function openModal(id) {
-                var modal = document.getElementById(id);
-                if (modal) { modal.classList.add('open'); }
-            }
-
-            function closeModal(el) {
-                var modal = el.closest('.modal-backdrop');
-                if (modal) { modal.classList.remove('open'); }
-            }
-
-            for (var i = 0; i < openButtons.length; i++) {
-                openButtons[i].addEventListener('click', function () { openModal(this.getAttribute('data-modal-open')); });
-            }
-            for (var j = 0; j < closeButtons.length; j++) {
-                closeButtons[j].addEventListener('click', function () { closeModal(this); });
-            }
-
-            var backdrops = document.querySelectorAll('.modal-backdrop');
-            for (var k = 0; k < backdrops.length; k++) {
-                backdrops[k].addEventListener('click', function (event) {
-                    if (event.target === this) { this.classList.remove('open'); }
-                });
-            }
-        })();
-    </script>
+    <?php if (can('customers.edit')): foreach ($rows as $row): ?>
+    <div class="modal-backdrop" id="edit-customer-<?php echo (int) $row['id']; ?>">
+        <div class="card modal-card">
+            <div class="modal-header"><h2>Edit <?php echo e($row['full_name']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <form method="post" action="<?php echo e(app_url('actions/update_customer.php')); ?>">
+                <?php echo csrf_input(); ?>
+                <input type="hidden" name="customer_id" value="<?php echo (int) $row['id']; ?>">
+                <div class="field"><label>Full Name</label><input name="full_name" maxlength="150" value="<?php echo e($row['full_name']); ?>" required></div>
+                <div class="field"><label>Phone</label><input name="phone" maxlength="50" value="<?php echo e($row['phone']); ?>" required></div>
+                <div class="field"><label>Email</label><input type="email" name="email" maxlength="150" value="<?php echo e($row['email']); ?>"></div>
+                <div class="field"><label>Address</label><textarea name="address"><?php echo e($row['address']); ?></textarea></div>
+                <div class="field"><label>Notes</label><textarea name="notes"><?php echo e($row['notes']); ?></textarea></div>
+                <div class="field"><label>Status</label><select name="status"><option value="active">Active</option><option value="inactive"<?php echo $row['status'] === 'inactive' ? ' selected' : ''; ?>>Inactive</option></select></div>
+                <button class="btn btn-primary" type="submit">Save changes</button>
+            </form>
+        </div>
+    </div>
+    <?php endforeach; endif; ?>
     <?php
 };
 

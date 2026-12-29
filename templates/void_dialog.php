@@ -2,7 +2,8 @@
 /**
  * One shared "cancel with a reason" pop-up. Buttons open it with
  * data-void-id and data-void-name.
- * Needs: $voidAction, $voidField, $voidTitle, $voidText, $voidExtra (optional hidden fields).
+ * Needs: $voidAction, $voidField, $voidTitle, $voidText. Optional: $voidExtra (hidden fields),
+ * $voidLabel and $voidExample (the wording of the reason field).
  */
 ?>
 <div class="modal-backdrop" id="void-dialog">
@@ -14,7 +15,7 @@
             <?php echo csrf_input(); ?>
             <input type="hidden" name="<?php echo e($voidField); ?>" id="void-id" value="">
             <?php foreach ($voidExtra ?? [] as $name => $value): ?><input type="hidden" name="<?php echo e($name); ?>" value="<?php echo e($value); ?>"><?php endforeach; ?>
-            <div class="field"><label>Reason</label><input name="reason" maxlength="255" required placeholder="For example: wrong amount entered"></div>
+            <div class="field"><label><?php echo e($voidLabel ?? 'Reason'); ?></label><input name="reason" maxlength="255" required placeholder="For example: <?php echo e($voidExample ?? 'wrong amount entered'); ?>"></div>
             <button class="btn btn-primary" type="submit"><?php echo e($voidTitle); ?></button>
         </form>
     </div>

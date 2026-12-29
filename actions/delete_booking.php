@@ -47,7 +47,15 @@ if ($invCount > 0 || $retCount > 0 || $expenseCount > 0 || $itemsAway > 0) {
     action_redirect_back('modules/bookings/index.php');
 }
 
+try {
+    require_no_live_hire($tenantId, $bookingId, 'deleted');
+} catch (RecordError $exception) {
+    flash('error', $exception->getMessage());
+    action_redirect_back('modules/bookings/index.php');
+}
+
 $mysqli->begin_transaction();
+detach_closed_hires($tenantId, $bookingId);
 $detach = $mysqli->prepare('UPDATE outsourced_items SET booking_id = NULL WHERE booking_id = ? AND tenant_id = ?');
 $detach->bind_param('ii', $bookingId, $tenantId);
 $detach->execute();

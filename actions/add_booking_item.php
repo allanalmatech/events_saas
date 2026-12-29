@@ -19,14 +19,14 @@ $lineId = action_transaction(function () use ($tenantId, $bookingId, $itemId, $q
         throw new RecordError('Enter how many are needed.');
     }
     $rate = post_money('rate', 'Rate', true);
-    $booking = db_row('SELECT event_date, status FROM bookings WHERE id = ? AND tenant_id = ? FOR UPDATE', [$bookingId, $tenantId]);
+    $booking = db_row('SELECT event_date, COALESCE(return_date, event_date) AS last_day, status FROM bookings WHERE id = ? AND tenant_id = ? FOR UPDATE', [$bookingId, $tenantId]);
     if (in_array($booking['status'], ['completed', 'cancelled'], true)) {
         throw new RecordError('This booking is closed, so items can no longer be added.');
     }
     // Hold the item row, so two bookings cannot both take the last ones.
     db_row('SELECT id FROM items WHERE id = ? AND tenant_id = ? FOR UPDATE', [$itemId, $tenantId]);
     $already = (int) db_value('SELECT COALESCE(SUM(quantity), 0) FROM booking_items WHERE booking_id = ? AND item_id = ? AND tenant_id = ? AND dispatched_at IS NULL', [$bookingId, $itemId, $tenantId]);
-    $free = stock_available($tenantId, $itemId, (string) $booking['event_date'], $bookingId) - $already;
+    $free = stock_available($tenantId, $itemId, (string) $booking['event_date'], (string) $booking['last_day'], $bookingId) - $already;
     if ($booking['status'] !== 'draft' && $quantity > $free) {
         throw new RecordError('Only ' . max($free, 0) . ' more are free on that date.');
     }

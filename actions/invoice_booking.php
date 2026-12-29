@@ -17,7 +17,7 @@ $invoice = action_transaction(function () use ($tenantId, $bookingId): array {
     if ($booking['status'] === 'cancelled') {
         throw new RecordError('This booking was cancelled, so it cannot be invoiced.');
     }
-    $existing = db_value('SELECT invoice_no FROM invoices WHERE booking_id = ? AND tenant_id = ? AND invoice_status <> "void" LIMIT 1', [$bookingId, $tenantId]);
+    $existing = db_value('SELECT invoice_no FROM invoices WHERE booking_id = ? AND tenant_id = ? AND invoice_status <> "void" AND return_id IS NULL LIMIT 1', [$bookingId, $tenantId]);
     if ($existing) {
         throw new RecordError('This booking is already on invoice ' . $existing . '. For extra charges, create an invoice by hand and choose this booking.');
     }

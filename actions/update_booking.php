@@ -25,9 +25,15 @@ $change = action_transaction(function () use ($tenantId, $bookingId, $customerId
     if ($eventDate !== $booking['event_date'] && $eventDate < date('Y-m-d')) {
         throw new RecordError('An event cannot be moved to a date in the past.');
     }
+    $returnDate = isset($_POST['return_date']) ? post_return_date($eventDate) : $booking['return_date'];
     if (!in_array($status, ['draft', 'confirmed', 'in_progress', 'awaiting_return', 'partially_returned', 'completed', 'cancelled'], true)) {
         throw new RecordError('Choose a status from the list.');
     }
+
+    if ($status === 'cancelled' && $booking['status'] !== 'cancelled') {
+        require_no_live_hire($tenantId, $bookingId, 'cancelled');
+    }
+    require_hire_dates($tenantId, $bookingId, (string) $booking['event_date'], $eventDate, $returnDate ?? $eventDate);
 
     $goingOut = in_array($status, booking_out_statuses(), true);
     if (!$goingOut) {
@@ -41,25 +47,15 @@ $change = action_transaction(function () use ($tenantId, $bookingId, $customerId
         }
     }
     if ($goingOut || $status === 'confirmed') {
-        $needed = db_rows(
-            'SELECT bi.item_id, i.item_name, SUM(bi.quantity) qty FROM booking_items bi INNER JOIN items i ON i.id = bi.item_id AND i.tenant_id = bi.tenant_id
-             WHERE bi.tenant_id = ? AND bi.booking_id = ? AND bi.dispatched_at IS NULL GROUP BY bi.item_id, i.item_name',
-            [$tenantId, $bookingId]
-        );
-        foreach ($needed as $line) {
-            $free = stock_available($tenantId, (int) $line['item_id'], $eventDate, $bookingId);
-            if ((int) $line['qty'] > $free) {
-                throw new RecordError('This booking needs ' . (int) $line['qty'] . ' of "' . $line['item_name'] . '", but only ' . $free . ' are free on that date.');
-            }
-        }
+        require_free_stock($tenantId, $bookingId, $eventDate, $returnDate ?? $eventDate);
     }
     if ($goingOut) {
         dispatch_booking_stock($tenantId, $bookingId);
     }
 
     db_run(
-        'UPDATE bookings SET customer_id = ?, event_date = ?, event_location = ?, event_type = ?, notes = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?',
-        [$customerId, $eventDate, text_limit(post_str('event_location'), 255), text_limit(post_str('event_type'), 120), post_str('notes'), $bookingId, $tenantId]
+        'UPDATE bookings SET customer_id = ?, event_date = ?, return_date = ?, event_location = ?, event_type = ?, notes = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?',
+        [$customerId, $eventDate, $returnDate, text_limit(post_str('event_location'), 255), text_limit(post_str('event_type'), 120), post_str('notes'), $bookingId, $tenantId]
     );
     set_booking_status($tenantId, $bookingId, (string) $booking['status'], $status);
 

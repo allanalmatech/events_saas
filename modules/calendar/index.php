@@ -4,25 +4,47 @@ require_once __DIR__ . '/../../includes/functions.php';
 $pageTitle = 'Calendar';
 $moduleKey = 'calendar';
 $modulePermission = 'calendar.view';
-$moduleDescription = 'Monthly overview for events, return deadlines, and payment reminders.';
+$moduleDescription = 'Events, items due back and payments due, day by day.';
 
 $contentRenderer = function (): void {
     $tenantId = (int) current_tenant_id();
     $events = [];
     $isDirector = auth_role() === 'director';
 
-    if ($mysqli = db_try()) {
-        if ($isDirector) {
-            $q = $mysqli->query('SELECT b.id, b.booking_ref, b.event_date, b.status, "" AS event_location, b.event_type, "" AS customer_name, t.business_name FROM bookings b INNER JOIN tenants t ON t.id = b.tenant_id ORDER BY b.event_date ASC LIMIT 3000');
-            $events = $q ? $q->fetch_all(MYSQLI_ASSOC) : [];
-        } elseif ($tenantId > 0) {
-            $stmt = $mysqli->prepare('SELECT b.id, b.booking_ref, b.event_date, b.status, b.event_location, b.event_type, c.full_name AS customer_name FROM bookings b INNER JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id WHERE b.tenant_id = ? ORDER BY b.event_date ASC LIMIT 3000');
-            $stmt->bind_param('i', $tenantId);
-            $stmt->execute();
-            $events = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-            $stmt->close();
+    if ($isDirector) {
+        foreach (db_rows('SELECT b.booking_ref, b.event_date, b.status, b.event_type, t.business_name FROM bookings b INNER JOIN tenants t ON t.id = b.tenant_id ORDER BY b.event_date DESC LIMIT 3000') as $row) {
+            $events[] = ['date' => $row['event_date'], 'kind' => 'Event', 'who' => $row['business_name'], 'details' => implode(', ', array_filter([$row['event_type'], $row['booking_ref']])), 'status' => $row['status']];
+        }
+    } elseif ($tenantId > 0) {
+        $bookings = db_rows(
+            'SELECT b.id, b.booking_ref, b.event_date, b.return_date, b.status, b.event_location, b.event_type, c.full_name AS customer_name,
+                    (SELECT GROUP_CONCAT(u.full_name ORDER BY u.full_name SEPARATOR ", ") FROM booking_workers bw INNER JOIN tenant_users u ON u.id = bw.worker_user_id AND u.tenant_id = bw.tenant_id WHERE bw.booking_id = b.id AND bw.tenant_id = b.tenant_id) AS team
+             FROM bookings b INNER JOIN customers c ON c.id = b.customer_id AND c.tenant_id = b.tenant_id
+             WHERE b.tenant_id = ? ORDER BY b.event_date DESC LIMIT 3000',
+            [$tenantId]
+        );
+        foreach ($bookings as $row) {
+            $events[] = [
+                'date' => $row['event_date'], 'kind' => 'Event', 'who' => $row['customer_name'], 'status' => $row['status'],
+                'details' => implode(', ', array_filter([$row['event_type'], $row['event_location'], $row['booking_ref'], $row['team'] ? 'team: ' . $row['team'] : ''])),
+            ];
+            $out = in_array($row['status'], booking_out_statuses(), true);
+            if ($out || ($row['status'] === 'confirmed' && $row['return_date'])) {
+                $events[] = ['date' => $row['return_date'] ?? $row['event_date'], 'kind' => 'Items due back', 'who' => $row['customer_name'], 'details' => $row['booking_ref'], 'status' => $out ? 'still out' : 'not sent yet'];
+            }
+        }
+        if (can('invoices.view')) {
+            foreach (unpaid_invoices($tenantId) as $row) {
+                if ($row['due_date']) {
+                    $events[] = ['date' => $row['due_date'], 'kind' => 'Payment due', 'who' => $row['full_name'], 'details' => $row['invoice_no'] . ', ' . tenant_currency() . ' ' . money($row['balance_amount']), 'status' => $row['days_late'] > 0 ? 'overdue' : 'unpaid'];
+                }
+            }
         }
     }
+    foreach ($events as &$event) {
+        $event['status'] = ucfirst(str_replace('_', ' ', $event['status']));
+    }
+    unset($event);
 
     $eventsJson = json_encode($events, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     ?>
@@ -142,12 +164,11 @@ $contentRenderer = function (): void {
             <table class="table events-table">
                 <thead>
                     <tr>
-                        <?php if ($isDirector): ?><th>Tenant</th><?php endif; ?>
-                        <th>Booking Ref</th><th>Customer</th><th>Type</th><th>Location</th><th>Status</th>
+                        <th>What</th><th><?php echo $isDirector ? 'Business' : 'Customer'; ?></th><th>Details</th><th>Status</th>
                     </tr>
                 </thead>
                 <tbody id="day-events-body">
-                    <tr class="events-empty-row"><td colspan="<?php echo $isDirector ? '6' : '5'; ?>" class="muted">Select a day with events.</td></tr>
+                    <tr class="events-empty-row"><td colspan="4" class="muted">Select a marked day.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -155,7 +176,6 @@ $contentRenderer = function (): void {
         <script>
             (function () {
                 var events = <?php echo $eventsJson ?: '[]'; ?> || [];
-                var isDirector = <?php echo $isDirector ? 'true' : 'false'; ?>;
                 var state = {
                     mode: 'month',
                     cursor: new Date(),
@@ -202,7 +222,7 @@ $contentRenderer = function (): void {
                 var eventsByDate = {};
                 for (var i = 0; i < events.length; i++) {
                     var item = events[i];
-                    var key = String(item.event_date || '');
+                    var key = String(item.date || '');
                     if (!key) {
                         continue;
                     }
@@ -227,15 +247,24 @@ $contentRenderer = function (): void {
                     if (!list.length || !tooltipEl) {
                         return;
                     }
-                    var html = '<div><strong>' + formatDateHuman(dateKey) + '</strong></div>';
+                    /* Names and notes are typed by people, so they only ever go in as text. */
+                    tooltipEl.textContent = '';
                     var max = Math.min(list.length, 5);
+                    var heading = document.createElement('strong');
+                    heading.textContent = formatDateHuman(dateKey);
+                    tooltipEl.appendChild(heading);
                     for (var i = 0; i < max; i++) {
-                        html += '<div style="margin-top:4px;">#' + String(list[i].booking_ref || '') + ' - ' + String(list[i].event_type || 'Event') + '</div>';
+                        var entry = document.createElement('div');
+                        entry.style.marginTop = '4px';
+                        entry.textContent = list[i].kind + ': ' + list[i].who;
+                        tooltipEl.appendChild(entry);
                     }
                     if (list.length > max) {
-                        html += '<div class="muted" style="margin-top:4px;">+' + (list.length - max) + ' more</div>';
+                        var more = document.createElement('div');
+                        more.className = 'muted';
+                        more.textContent = '+' + (list.length - max) + ' more';
+                        tooltipEl.appendChild(more);
                     }
-                    tooltipEl.innerHTML = html;
                     tooltipEl.style.display = 'block';
                     tooltipEl.style.left = (x + 12) + 'px';
                     tooltipEl.style.top = (y + 12) + 'px';
@@ -260,25 +289,21 @@ $contentRenderer = function (): void {
                         dayEventsTitle.textContent = 'Events';
                         var emptyRow = document.createElement('tr');
                         emptyRow.className = 'events-empty-row';
-                        emptyRow.innerHTML = '<td colspan="' + (isDirector ? '6' : '5') + '" class="muted">Select a day with events.</td>';
+                        emptyRow.innerHTML = '<td colspan="4" class="muted">Select a marked day.</td>';
                         dayEventsBody.appendChild(emptyRow);
                         return;
                     }
 
-                    dayEventsTitle.textContent = 'Events on ' + formatDateHuman(dateKey);
+                    dayEventsTitle.textContent = formatDateHuman(dateKey);
                     var rows = eventsByDate[dateKey];
                     for (var i = 0; i < rows.length; i++) {
                         var row = document.createElement('tr');
-                        var html = '';
-                        if (isDirector) {
-                            html += '<td data-label="Tenant">' + String(rows[i].business_name || '-') + '</td>';
-                        }
-                        html += '<td data-label="Booking Ref">' + String(rows[i].booking_ref || '-') + '</td>';
-                        html += '<td data-label="Customer">' + String(rows[i].customer_name || '-') + '</td>';
-                        html += '<td data-label="Type">' + String(rows[i].event_type || '-') + '</td>';
-                        html += '<td data-label="Location">' + String(rows[i].event_location || '-') + '</td>';
-                        html += '<td data-label="Status">' + String(rows[i].status || '-') + '</td>';
-                        row.innerHTML = html;
+                        [['What', 'kind'], ['<?php echo $isDirector ? 'Business' : 'Customer'; ?>', 'who'], ['Details', 'details'], ['Status', 'status']].forEach(function (column) {
+                            var cell = document.createElement('td');
+                            cell.setAttribute('data-label', column[0]);
+                            cell.textContent = rows[i][column[1]] || '-';
+                            row.appendChild(cell);
+                        });
                         dayEventsBody.appendChild(row);
                     }
                 }
@@ -293,6 +318,18 @@ $contentRenderer = function (): void {
                     cell.addEventListener('mousemove', function (event) { showTooltip(dateKey, event.clientX, event.clientY); });
                     cell.addEventListener('mouseleave', hideTooltip);
                     cell.addEventListener('click', function () { selectDate(dateKey); });
+                    cell.tabIndex = 0;
+                    cell.setAttribute('role', 'button');
+                    cell.setAttribute('aria-label', formatDateHuman(dateKey) + ', ' + eventsByDate[dateKey].length + ' entries');
+                    cell.setAttribute('aria-pressed', state.selectedDate === dateKey ? 'true' : 'false');
+                    cell.setAttribute('data-date', dateKey);
+                    cell.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            selectDate(dateKey);
+                            viewEl.querySelector('[data-date="' + dateKey + '"]').focus();
+                        }
+                    });
                 }
 
                 function renderMonth() {
@@ -343,9 +380,9 @@ $contentRenderer = function (): void {
                         cell.className = 'week-day' + (state.selectedDate === key ? ' selected' : '');
                         var html = '<div class="day-num">' + day.getDate() + ' ' + monthNames[day.getMonth()].slice(0, 3) + '</div>';
                         if (list.length) {
-                            html += '<div style="margin-top:6px; font-size:12px;">' + list.length + ' event(s)</div>';
+                            html += '<div style="margin-top:6px; font-size:12px;">' + list.length + (list.length === 1 ? ' entry' : ' entries') + '</div>';
                         } else {
-                            html += '<div class="muted" style="margin-top:6px; font-size:12px;">No events</div>';
+                            html += '<div class="muted" style="margin-top:6px; font-size:12px;">Nothing</div>';
                         }
                         cell.innerHTML = html;
                         bindDayCell(cell, key);

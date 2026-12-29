@@ -116,6 +116,19 @@ function post_past_date(string $key, string $label): string
     return $value;
 }
 
+/** The day a booking's items are due back, or null when it was left empty. */
+function post_return_date(string $eventDate): ?string
+{
+    $value = post_str('return_date');
+    if ($value === '') {
+        return null;
+    }
+    if (!is_date($value) || $value < $eventDate) {
+        throw new RecordError('Items cannot be due back before the event.');
+    }
+    return $value;
+}
+
 function post_payment_method(): string
 {
     $method = post_str('payment_method');
@@ -201,16 +214,16 @@ function refresh_invoice_balance(int $invoiceId): void
     }
 }
 
-/** What a booking is worth comes from its lines, and what is paid from its invoices. */
-function refresh_booking_totals(int $bookingId): void
+/** What a booking is worth comes from its lines, and what is paid from its invoices. Charges for damage are separate. */
+function refresh_booking_totals(int $bookingId, ?int $tenantId = null): void
 {
-    $tenantId = (int) current_tenant_id();
+    $tenantId = $tenantId ?? (int) current_tenant_id();
     $total = (string) db_value(
         'SELECT (SELECT COALESCE(SUM(amount), 0) FROM booking_items WHERE booking_id = ? AND tenant_id = ?)
               + (SELECT COALESCE(SUM(amount), 0) FROM booking_services WHERE booking_id = ? AND tenant_id = ?)',
         [$bookingId, $tenantId, $bookingId, $tenantId]
     );
-    $paid = (string) db_value('SELECT COALESCE(SUM(amount_paid), 0) FROM invoices WHERE booking_id = ? AND tenant_id = ? AND invoice_status <> "void"', [$bookingId, $tenantId]);
+    $paid = (string) db_value('SELECT COALESCE(SUM(amount_paid), 0) FROM invoices WHERE booking_id = ? AND tenant_id = ? AND invoice_status <> "void" AND return_id IS NULL', [$bookingId, $tenantId]);
     db_run(
         'UPDATE bookings SET total_amount = ?, amount_paid = ?, balance_amount = GREATEST(? - ?, 0) WHERE id = ? AND tenant_id = ?',
         [$total, $paid, $total, $paid, $bookingId, $tenantId]

@@ -51,6 +51,7 @@ foreach ($checks as $label => $sql) {
     }
 }
 
+db_run('UPDATE marketplace_catalogue SET item_id = NULL WHERE item_id = ? AND tenant_id = ?', [$itemId, $tenantId]);
 $delete = $mysqli->prepare('DELETE FROM items WHERE id = ? AND tenant_id = ? LIMIT 1');
 $delete->bind_param('ii', $itemId, $tenantId);
 $delete->execute();

@@ -80,3 +80,19 @@ function marketplace_whatsapp_phone(string $raw): string
 {
     return preg_replace('/[^0-9]/', '', $raw) ?? '';
 }
+
+/** What the owner says about a listing's price and stock, from the publish and edit forms. */
+function post_listing_fields(): array
+{
+    [$kind, $id] = array_pad(explode(':', post_str('covers'), 2), 2, '0');
+    $linked = $kind !== '';
+    if ($linked && (!in_array($kind, ['item', 'service'], true) || !tenant_owns($kind . 's', (int) $id))) {
+        throw new RecordError('Choose one of your own items or services.');
+    }
+    return [
+        'price' => post_str('price') === '' ? null : (string) post_money('price', 'Price', true),
+        'min_quantity' => min(max((int) post_str('min_quantity', '1'), 1), 1000000),
+        'item_id' => $linked && $kind === 'item' ? (int) $id : null,
+        'service_id' => $linked && $kind === 'service' ? (int) $id : null,
+    ];
+}

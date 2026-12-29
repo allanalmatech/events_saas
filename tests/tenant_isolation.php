@@ -33,8 +33,21 @@ foreach (['statement.php?customer=' . $b['customer'], 'export.php?type=cashbook'
 echo PHP_EOL . 'Writing with another business\'s record ids' . PHP_EOL;
 $tomorrow = date('Y-m-d', strtotime('+1 day'));
 $b['draft'] = insert('invoices', ['tenant_id' => $b['tenant'], 'customer_id' => $b['customer'], 'invoice_no' => SECRET . '-DRAFT', 'issue_date' => date('Y-m-d'), 'total_amount' => 10, 'balance_amount' => 10]);
+$b['assignment'] = insert('booking_workers', ['tenant_id' => $b['tenant'], 'booking_id' => $b['booking'], 'worker_user_id' => $b['staff'], 'dispatch_at' => date('Y-m-d H:i:s')]);
+$b['issue'] = insert('worker_accountability', ['tenant_id' => $b['tenant'], 'booking_id' => $b['booking'], 'worker_user_id' => $b['staff'], 'issue_type' => 'missing', 'notes' => SECRET]);
+$b['return'] = insert('returns', ['tenant_id' => $b['tenant'], 'booking_id' => $b['booking'], 'notes' => SECRET]);
+$b['return_item'] = insert('return_items', ['tenant_id' => $b['tenant'], 'return_id' => $b['return'], 'booking_item_id' => $b['booking_item'], 'qty_sent' => 5, 'qty_damaged' => 1]);
+$mysqli->query('UPDATE items SET quantity_damaged = 1, quantity_in_store = 49 WHERE id = ' . $b['item']);
 $a['out_booking'] = insert('bookings', ['tenant_id' => $a['tenant'], 'booking_ref' => 'Alpha-OUT', 'customer_id' => $a['customer'], 'event_date' => date('Y-m-d'), 'status' => 'in_progress']);
 insert('booking_items', ['tenant_id' => $a['tenant'], 'booking_id' => $a['out_booking'], 'item_id' => $a['item'], 'quantity' => 2]);
+$b['listing'] = insert('marketplace_catalogue', ['tenant_id' => $b['tenant'], 'title' => SECRET . ' Ad', 'listing_type' => 'item', 'item_id' => $b['item']]);
+$b['hire'] = insert('hire_requests', ['from_tenant_id' => $b['tenant'], 'to_tenant_id' => $c['tenant'], 'event_date' => $tomorrow, 'location_text' => SECRET, 'currency_code' => 'UGX', 'waiting_tenant_id' => $c['tenant'], 'from_booking_id' => $b['booking']]);
+$b['hire_line'] = insert('hire_request_lines', ['request_id' => $b['hire'], 'description' => SECRET . ' Tents', 'quantity' => 1, 'unit_price' => 5]);
+insert('hire_request_events', ['request_id' => $b['hire'], 'tenant_id' => $b['tenant'], 'action_key' => 'asked', 'note' => SECRET]);
+insert('tenant_messages', ['from_tenant_id' => $b['tenant'], 'to_tenant_id' => $c['tenant'], 'message' => SECRET . ' hello']);
+foreach (['hires/view.php?id=' . $b['hire'], 'hires/ask.php?to=' . $b['tenant'], 'hires/ask.php?listing=' . $b['listing'], 'messages/index.php?with=' . $b['tenant'], 'messages/index.php?with=' . $c['tenant'], 'marketplace/index.php?from=' . $tomorrow] as $path) {
+    check("$path shows nothing from Beta", strpos($alpha->request("modules/$path"), SECRET) === false && $alpha->status === 200);
+}
 $attacks = [
     ['save_booking', ['customer_id' => $b['customer'], 'event_date' => $tomorrow], 'bookings', 'bookings'],
     ['update_booking', ['booking_id' => $a['booking'], 'customer_id' => $b['customer'], 'event_date' => $tomorrow], 'bookings', 'bookings'],
@@ -57,6 +70,16 @@ $attacks = [
     ['save_expense', ['amount' => 5, 'category_key' => 'other', 'description' => 'x', 'payment_method' => 'cash', 'booking_id' => $b['booking']], 'expenses', 'expenses'],
     ['save_expense', ['amount' => 5, 'payment_method' => 'cash', 'outsourced_item_id' => $b['hired_item']], 'expenses', 'expenses'],
     ['void_expense', ['expense_id' => $b['expense'], 'reason' => 'x'], 'expenses', 'expenses'],
+    ['assign_worker', ['booking_id' => $a['booking'], 'worker_user_id' => $b['staff']], 'booking_workers', 'workers'],
+    ['assign_worker', ['booking_id' => $b['booking'], 'worker_user_id' => $a['staff']], 'booking_workers', 'workers'],
+    ['assign_worker', ['remove' => $b['assignment']], 'booking_workers', 'workers'],
+    ['worker_back', ['assignment_id' => $b['assignment']], 'booking_workers', 'dispatch'],
+    ['dispatch_booking', ['booking_id' => $b['booking']], 'bookings', 'dispatch'],
+    ['return_to_owner', ['outsourced_item_id' => $b['hired_item']], 'outsourced_items', 'returns'],
+    ['charge_return', ['return_id' => $b['return'], 'rate' => ['damaged' => [$b['return_item'] => 5]]], 'invoices', 'returns'],
+    ['settle_stock', ['item_id' => $b['item'], 'outcome' => 'repaired', 'quantity' => 1], 'items', 'items'],
+    ['resolve_accountability', ['issue_id' => $b['issue'], 'reason' => 'x'], 'worker_accountability', 'workers'],
+    ['update_customer', ['customer_id' => $b['customer'], 'full_name' => 'Stolen', 'phone' => '1'], 'customers', 'customers'],
     ['process_return', ['booking_id' => $b['booking'], 'returned' => [$b['booking_item'] => 1]], 'returns', 'returns'],
     ['process_return', ['booking_id' => $a['out_booking'], 'returned' => [$b['booking_item'] => 1]], 'return_items', 'returns'],
     ['save_category', ['category_name' => 'Sneaky', 'parent_id' => $b['category']], 'item_categories', 'categories'],
@@ -66,6 +89,13 @@ $attacks = [
     ['assign_user_permissions', ['user_id' => $b['staff'], 'assigned_permission_ids' => [1]], 'user_permissions', 'users'],
     ['assign_user_roles', ['user_id' => $a['staff'], 'assigned_role_ids' => [$b['role']]], 'user_roles', 'users'],
     ['send_message', ['to_tenant_id' => $b['tenant'], 'message' => 'spam'], 'tenant_messages', 'messages'],
+    ['send_hire_request', ['to_tenant_id' => $b['tenant'], 'booking_id' => $a['booking'], 'event_date' => $tomorrow, 'description' => ['x'], 'quantity' => [1]], 'hire_requests', 'hires'],
+    ['send_hire_request', ['to_tenant_id' => $c['tenant'], 'booking_id' => $b['booking'], 'event_date' => $tomorrow, 'description' => ['x'], 'quantity' => [1]], 'hire_requests', 'hires'],
+    ['answer_hire_request', ['request_id' => $b['hire'], 'answer' => 'accept', 'total' => '5.00', 'stock' => [$b['hire_line'] => 'item:' . $a['item']]], 'hire_requests', 'hires'],
+    ['answer_hire_request', ['request_id' => $b['hire'], 'answer' => 'offer', 'unit_price' => [$b['hire_line'] => 1], 'stock' => [$b['hire_line'] => 'item:' . $a['item']]], 'hire_request_lines', 'hires'],
+    ['answer_hire_request', ['request_id' => $b['hire'], 'answer' => 'decline'], 'hire_requests', 'hires'],
+    ['rate_hire', ['request_id' => $b['hire'], 'stars' => 1], 'hire_ratings', 'hires'],
+    ['update_marketplace_listing', ['listing_id' => $b['listing'], 'title' => 'Stolen', 'is_active' => 1], 'marketplace_catalogue', 'marketplace'],
     ['update_item', ['item_id' => $b['item'], 'item_name' => 'Stolen', 'quantity_total' => 1], 'items', 'items'],
     ['delete_item', ['item_id' => $b['item']], 'items', 'items'],
     ['delete_booking', ['booking_id' => $b['booking']], 'bookings', 'bookings'],
@@ -90,6 +120,8 @@ foreach ([
     ['bookings', ['tenant_id' => $a['tenant'], 'booking_ref' => 'X', 'customer_id' => $b['customer'], 'event_date' => $tomorrow]],
     ['payments', ['tenant_id' => $a['tenant'], 'invoice_id' => $b['invoice'], 'amount' => 1, 'payment_date' => $tomorrow]],
     ['expenses', ['tenant_id' => $a['tenant'], 'expense_no' => 'X', 'expense_date' => $tomorrow, 'category_key' => 'other', 'description' => 'x', 'amount' => 1, 'payment_method' => 'cash', 'booking_id' => $b['booking']]],
+    ['booking_workers', ['tenant_id' => $a['tenant'], 'booking_id' => $a['booking'], 'worker_user_id' => $b['staff']]],
+    ['invoices', ['tenant_id' => $a['tenant'], 'return_id' => $b['return'], 'customer_id' => $a['customer'], 'invoice_no' => 'Y', 'issue_date' => $tomorrow]],
     ['ticket_replies', ['tenant_id' => $a['tenant'], 'ticket_id' => $b['ticket'], 'reply_by_type' => 'tenant_user', 'reply_message' => 'x']],
     ['invoices', ['tenant_id' => $a['tenant'], 'booking_id' => $b['booking'], 'customer_id' => $a['customer'], 'invoice_no' => 'X', 'issue_date' => $tomorrow]],
 ] as [$table, $row]) {
@@ -114,7 +146,7 @@ check('paying 100 of 1,000 in two parts leaves 900', $paid['amount_paid'] === '1
 $alpha->submit('actions/reply_ticket.php', ['ticket_id' => $a['ticket'], 'message' => 'Any news?']);
 check('own ticket reply is saved', (int) scalar('SELECT COUNT(*) FROM ticket_replies WHERE ticket_id = ' . $a['ticket']) === 1);
 $alpha->submit('actions/send_message.php', ['to_tenant_id' => $c['tenant'], 'message' => 'Do you have 100 chairs?']);
-check('message to a public business is delivered', (int) scalar('SELECT COUNT(*) FROM tenant_messages') === 1);
+check('message to a public business is delivered', (int) scalar('SELECT COUNT(*) FROM tenant_messages WHERE from_tenant_id = ' . $a['tenant']) === 1);
 
 echo PHP_EOL . 'Sign-in, sessions and staff limits' . PHP_EOL;
 $director = new Client($base);

@@ -17,7 +17,8 @@ $contentRenderer = function (): void {
     $selected = (int) get_str('booking', '0');
     $recent = db_rows(
         'SELECT r.id, r.return_status, r.processed_at, r.notes, b.booking_ref, u.full_name AS counted_by,
-                COALESCE(SUM(ri.qty_returned), 0) returned, COALESCE(SUM(ri.qty_missing), 0) missing, COALESCE(SUM(ri.qty_damaged), 0) damaged
+                COALESCE(SUM(ri.qty_returned), 0) returned, COALESCE(SUM(ri.qty_missing), 0) missing, COALESCE(SUM(ri.qty_damaged), 0) damaged,
+                (SELECT i.invoice_no FROM invoices i WHERE i.return_id = r.id AND i.tenant_id = r.tenant_id AND i.invoice_status <> "void" LIMIT 1) AS charged_on
          FROM returns r
          INNER JOIN bookings b ON b.id = r.booking_id AND b.tenant_id = r.tenant_id
          LEFT JOIN return_items ri ON ri.return_id = r.id AND ri.tenant_id = r.tenant_id
@@ -25,6 +26,21 @@ $contentRenderer = function (): void {
          WHERE r.tenant_id = ? GROUP BY r.id, r.return_status, r.processed_at, r.notes, b.booking_ref, u.full_name ORDER BY r.id DESC LIMIT 30',
         [$tenantId]
     );
+    $hired = db_rows(
+        'SELECT o.id, o.item_name, o.quantity, o.provider_name, o.provider_phone, o.return_to_owner_status, o.returned_at, b.booking_ref, b.event_date
+         FROM outsourced_items o LEFT JOIN bookings b ON b.id = o.booking_id AND b.tenant_id = o.tenant_id
+         WHERE o.tenant_id = ? AND (b.status IS NULL OR b.status <> "cancelled") AND (o.return_to_owner_status = "pending" OR o.returned_at >= ?)
+         ORDER BY o.return_to_owner_status, b.event_date, o.id LIMIT 100',
+        [$tenantId, date('Y-m-d', strtotime('-14 days'))]
+    );
+    $charges = [];
+    if (can('invoices.create')) {
+        foreach ($recent as $row) {
+            if (!$row['charged_on'] && (int) $row['missing'] + (int) $row['damaged'] > 0) {
+                $charges[(int) $row['id']] = ['ref' => $row['booking_ref'], 'losses' => return_losses($tenantId, (int) $row['id'])];
+            }
+        }
+    }
     $labels = ['full' => 'All back', 'partial' => 'Some still out', 'pending' => 'Waiting', 'damaged' => 'Back, some damaged', 'lost' => 'Back, some missing'];
     ?>
     <section class="card" style="margin-bottom:14px;">
@@ -66,14 +82,42 @@ $contentRenderer = function (): void {
         <?php endforeach; ?>
     </section>
 
+    <?php if ($hired): ?>
+    <section class="card" style="margin-bottom:14px;">
+        <h2 style="margin-top:0;">Give back to other businesses</h2>
+        <table class="table table-cards">
+            <thead><tr><th>Item</th><th class="num">Quantity</th><th>Owner</th><th>Booking</th><th>Event date</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            <?php foreach ($hired as $item): $done = $item['return_to_owner_status'] === 'returned'; ?>
+                <tr>
+                    <td data-label="Item"><?php echo e($item['item_name']); ?></td>
+                    <td data-label="Quantity" class="num"><?php echo (int) $item['quantity']; ?></td>
+                    <td data-label="Owner"><?php echo e(implode(', ', array_filter([$item['provider_name'], $item['provider_phone']]))); ?></td>
+                    <td data-label="Booking"><?php echo e($item['booking_ref'] ?? 'None'); ?></td>
+                    <td data-label="Event date"><?php echo e($item['event_date'] ?? ''); ?></td>
+                    <td data-label="">
+                        <?php if (can('returns.create')): ?>
+                        <form method="post" action="<?php echo e(app_url('actions/return_to_owner.php')); ?>"><?php echo csrf_input(); ?><input type="hidden" name="outsourced_item_id" value="<?php echo (int) $item['id']; ?>">
+                            <?php if ($done): ?><input type="hidden" name="undo" value="1"><span class="muted">Given back <?php echo e(date('j M', strtotime($item['returned_at']))); ?></span> <button class="btn btn-ghost btn-small" type="submit">Undo</button>
+                            <?php else: ?><button class="btn btn-ghost btn-small" type="submit">Given back</button><?php endif; ?>
+                        </form>
+                        <?php else: ?><?php echo $done ? 'Given back' : 'Not yet'; ?><?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </section>
+    <?php endif; ?>
+
     <section class="card">
         <h2 style="margin-top:0;">Recorded returns</h2>
         <table class="table table-cards">
-            <thead><tr><th>Date</th><th>Booking</th><th>Result</th><th class="num">Back</th><th class="num">Damaged</th><th class="num">Missing</th><th>Counted by</th><th>Notes</th></tr></thead>
+            <thead><tr><th>Date</th><th>Booking</th><th>Result</th><th class="num">Back</th><th class="num">Damaged</th><th class="num">Missing</th><th>Counted by</th><th>Notes</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
             <?php foreach ($recent as $row): ?>
                 <tr>
-                    <td data-label="Date"><?php echo e($row['processed_at']); ?></td>
+                    <td data-label="Date"><?php echo e(substr((string) $row['processed_at'], 0, 16)); ?></td>
                     <td data-label="Booking"><?php echo e($row['booking_ref']); ?></td>
                     <td data-label="Result"><?php echo e($labels[$row['return_status']] ?? $row['return_status']); ?></td>
                     <td data-label="Back" class="num"><?php echo (int) $row['returned']; ?></td>
@@ -81,12 +125,30 @@ $contentRenderer = function (): void {
                     <td data-label="Missing" class="num"><?php echo (int) $row['missing']; ?></td>
                     <td data-label="Counted by"><?php echo e($row['counted_by']); ?></td>
                     <td data-label="Notes"><?php echo e($row['notes']); ?></td>
+                    <td data-label=""><?php if (isset($charges[(int) $row['id']])): ?><button class="btn btn-ghost btn-small" type="button" data-modal-open="charge-<?php echo (int) $row['id']; ?>">Charge customer</button><?php elseif ($row['charged_on']): ?>Charged on <?php echo e($row['charged_on']); ?><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$recent): ?><tr><td colspan="8" class="muted empty">No returns recorded yet.</td></tr><?php endif; ?>
+            <?php if (!$recent): ?><tr><td colspan="9" class="muted empty">No returns recorded yet.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </section>
+    <?php foreach ($charges as $returnId => $charge): ?>
+    <div class="modal-backdrop" id="charge-<?php echo $returnId; ?>">
+        <div class="card modal-card">
+            <div class="modal-header"><h2>Charge for <?php echo e($charge['ref']); ?></h2><button class="btn btn-ghost" type="button" data-modal-close>Close</button></div>
+            <p class="muted">Enter the price for one. Leave a line empty to charge nothing for it.</p>
+            <form method="post" action="<?php echo e(app_url('actions/charge_return.php')); ?>">
+                <?php echo csrf_input(); ?>
+                <input type="hidden" name="return_id" value="<?php echo $returnId; ?>">
+                <?php foreach ($charge['losses'] as $loss): foreach (['damaged' => $loss['qty_damaged'], 'missing' => $loss['qty_missing']] as $kind => $quantity): if ((int) $quantity === 0) { continue; } ?>
+                <div class="field"><label><?php echo (int) $quantity; ?> x <?php echo e($loss['item_name']); ?>, <?php echo $kind; ?>: price each</label><input name="rate[<?php echo $kind; ?>][<?php echo (int) $loss['id']; ?>]" inputmode="decimal"></div>
+                <?php endforeach; endforeach; ?>
+                <button class="btn btn-primary" type="submit">Make draft invoice</button>
+            </form>
+        </div>
+    </div>
+    <?php endforeach; ?>
+
     <script>
         /* Keep "back and fine" in step while damaged and missing are typed in. */
         document.querySelectorAll('.return-table tr').forEach(function (row) {

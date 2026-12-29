@@ -63,6 +63,7 @@ if ($hasLinks) {
     action_redirect_back('modules/services/index.php');
 }
 
+db_run('UPDATE marketplace_catalogue SET service_id = NULL WHERE service_id = ? AND tenant_id = ?', [$serviceId, $tenantId]);
 $delete = $mysqli->prepare('DELETE FROM services WHERE id = ? AND tenant_id = ? LIMIT 1');
 $delete->bind_param('ii', $serviceId, $tenantId);
 

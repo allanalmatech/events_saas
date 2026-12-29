@@ -131,7 +131,7 @@ if (!function_exists('sidebar_link')) {
                 </div>
             </div>
 
-            <?php $commOpen = is_any_active(['/modules/marketplace/', '/modules/messages/', '/modules/broadcasts/']); ?>
+            <?php $commOpen = is_any_active(['/modules/marketplace/', '/modules/hires/', '/modules/messages/', '/modules/broadcasts/']); ?>
             <div class="menu-group <?php echo $commOpen ? 'open' : ''; ?>">
                 <button class="menu-group-toggle" type="button" data-submenu-toggle aria-expanded="<?php echo $commOpen ? 'true' : 'false'; ?>" title="Community">
                     <span class="icon" aria-hidden="true"><i class="fa-solid fa-globe"></i></span>
@@ -140,6 +140,7 @@ if (!function_exists('sidebar_link')) {
                 </button>
                 <div class="submenu">
                     <?php sidebar_link(app_url('modules/marketplace/index.php'), 'Marketplace', active_nav('/modules/marketplace/'), 'fa-store', 'submenu-link'); ?>
+                    <?php sidebar_link(app_url('modules/hires/index.php'), 'Hire requests', active_nav('/modules/hires/'), 'fa-handshake', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/messages/index.php'), 'Messages', active_nav('/modules/messages/'), 'fa-comments', 'submenu-link'); ?>
                     <?php sidebar_link(app_url('modules/broadcasts/index.php'), 'Broadcasts', active_nav('/modules/broadcasts/'), 'fa-bullhorn', 'submenu-link'); ?>
                 </div>

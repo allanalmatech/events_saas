@@ -30,6 +30,11 @@ $change = action_transaction(function () use ($tenantId, $bookingId, $customerId
         throw new RecordError('Choose a status from the list.');
     }
 
+    if ($status === 'cancelled' && $booking['status'] !== 'cancelled') {
+        require_no_live_hire($tenantId, $bookingId, 'cancelled');
+    }
+    require_hire_dates($tenantId, $bookingId, (string) $booking['event_date'], $eventDate, $returnDate ?? $eventDate);
+
     $goingOut = in_array($status, booking_out_statuses(), true);
     if (!$goingOut) {
         $away = booking_items_away($tenantId, $bookingId);

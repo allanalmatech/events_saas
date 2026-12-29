@@ -95,6 +95,16 @@ After the bookkeeping update (migration 010), give staff roles the new `books.*`
 - The database connection uses the app's time zone, so `NOW()` and PHP dates agree.
 - Run `DB_USER=... DB_PASS=... php tests/operations.php` after changing any of this.
 
+## 13) Booking Between Businesses
+
+- `hire_requests`, its lines, events and ratings are the only records two businesses share. Read them through `hire_request_for()` or `hire_requests()`, which check that the business is part of the request and hide the other side's booking. Never put staff names, customers, stock counts or booking references in them.
+- `hire_request_stock` holds the owner's choice of its own stock and is private to the owner.
+- The two sides take turns (`waiting_tenant_id`). Only the side whose turn it is can agree, and only to the price last offered.
+- `agree_hire()` and `cancel_hire()` are the only code that writes to another business's records. They use what is saved on the request, never values from the browser.
+- An agreed hire is a confirmed booking for the owner and an `outsourced_items` row for the asker. While it stands, neither booking can be cancelled, deleted or moved off its days.
+- `listing_is_free()` answers yes or no for the owner's smallest order. Do not let the visitor choose the quantity, because that would reveal the stock count.
+- Run `DB_USER=... DB_PASS=... php tests/partner_hires.php` after changing any of this.
+
 ## Running in Docker
 
 `docker compose up -d --build` starts the app and its own MariaDB. Put `APP_URL`, `DB_PASS`, `EVENTSAAS_CRON_TOKEN` and optionally `APP_PORT` in `.env`, which is never committed. The app listens on 127.0.0.1 only, so a reverse proxy with HTTPS goes in front. Database updates run at each start. Create the first Director with `docker compose exec app php tools/create_director.php <email> "<name>"`. Uploads and the database live in the `storage` and `database` volumes: back up both.

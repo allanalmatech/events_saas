@@ -4,15 +4,16 @@ require_once __DIR__ . '/_bootstrap.php';
 action_require_post();
 require_tenant_user();
 require_permission('messages.message');
+enforce_tenant_lock_for_write();
 enforceFeatureForCurrentTenant('has_internal_messaging', 'subscriptions');
 
 $fromTenantId = (int) current_tenant_id();
 $toTenantId = (int) post_str('to_tenant_id', '0');
-$subject = post_str('subject');
-$message = post_str('message');
+$subject = text_limit(post_str('subject'), 180);
+$message = text_limit(post_str('message'), 4000);
 
 if ($toTenantId <= 0 || $message === '') {
-    flash('error', 'Recipient tenant and message are required.');
+    flash('error', 'Choose a business and write a message.');
     action_redirect_back('modules/messages/index.php');
 }
 
@@ -29,5 +30,4 @@ $id = (int) $stmt->insert_id;
 $stmt->close();
 
 audit_log('messages', 'message', 'tenant_messages', $id, null, ['to_tenant_id' => $toTenantId]);
-flash('success', 'Message sent.');
-action_redirect_back('modules/messages/index.php');
+redirect('modules/messages/index.php?with=' . $toTenantId);

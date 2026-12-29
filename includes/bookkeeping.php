@@ -215,9 +215,9 @@ function refresh_invoice_balance(int $invoiceId): void
 }
 
 /** What a booking is worth comes from its lines, and what is paid from its invoices. Charges for damage are separate. */
-function refresh_booking_totals(int $bookingId): void
+function refresh_booking_totals(int $bookingId, ?int $tenantId = null): void
 {
-    $tenantId = (int) current_tenant_id();
+    $tenantId = $tenantId ?? (int) current_tenant_id();
     $total = (string) db_value(
         'SELECT (SELECT COALESCE(SUM(amount), 0) FROM booking_items WHERE booking_id = ? AND tenant_id = ?)
               + (SELECT COALESCE(SUM(amount), 0) FROM booking_services WHERE booking_id = ? AND tenant_id = ?)',

@@ -165,6 +165,7 @@ $contentRenderer = function (): void {
             <button class="btn btn-ghost" type="button" data-modal-open="add-booking-item-modal">+ Booking Item</button>
             <button class="btn btn-ghost" type="button" data-modal-open="add-booking-service-modal">+ Booking Service</button>
             <button class="btn btn-ghost" type="button" data-modal-open="add-outsourced-modal">+ Outsourced Item</button>
+            <?php if (can('bookings.create')): ?><a class="btn btn-ghost" href="<?php echo e(app_url('modules/hires/ask.php')); ?>">Ask another business</a><?php endif; ?>
         </div>
 
         <div class="booking-search-panel" id="booking-search-panel">

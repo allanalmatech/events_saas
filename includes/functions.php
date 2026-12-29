@@ -9,6 +9,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/tenant.php';
 require_once __DIR__ . '/bookkeeping.php';
 require_once __DIR__ . '/stock.php';
+require_once __DIR__ . '/hires.php';
 require_once __DIR__ . '/rbac.php';
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/notifications.php';

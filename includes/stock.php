@@ -125,7 +125,8 @@ function set_booking_status(int $tenantId, int $bookingId, string $from, string 
     }
     db_insert('event_status_history', [
         'tenant_id' => $tenantId, 'booking_id' => $bookingId, 'from_status' => $from, 'to_status' => $to,
-        'changed_by' => (int) auth_user()['id'], 'notes' => $notes,
+        // A partner business can cancel an agreed hire. Its staff are not named here.
+        'changed_by' => $tenantId === current_tenant_id() ? (int) auth_user()['id'] : null, 'notes' => $notes,
     ]);
 }
 

@@ -27,6 +27,13 @@ if ($title === '') {
     action_redirect_back('modules/marketplace/index.php');
 }
 
+try {
+    $fields = post_listing_fields();
+} catch (RecordError $exception) {
+    flash('error', $exception->getMessage());
+    action_redirect_back('modules/marketplace/index.php');
+}
+
 $dir = __DIR__ . '/../storage/marketplace_ads';
 if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
     flash('error', 'Could not prepare ad image directory.');
@@ -105,6 +112,8 @@ $stmt->bind_param('isssss', $tenantId, $title, $listingType, $description, $avai
 $stmt->execute();
 $id = (int) $stmt->insert_id;
 $stmt->close();
+
+db_run('UPDATE marketplace_catalogue SET price = ?, min_quantity = ?, item_id = ?, service_id = ? WHERE id = ? AND tenant_id = ?', array_merge(array_values($fields), [$id, $tenantId]));
 
 if ($id > 0 && $storedPaths) {
     $imgStmt = $mysqli->prepare('INSERT INTO marketplace_listing_images (listing_id, tenant_id, image_path, sort_order, created_at) VALUES (?, ?, ?, ?, NOW())');
